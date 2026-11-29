@@ -17,6 +17,7 @@ import { archiveOrbitProfile, orbitProfile, perigeeBefore, profileAt } from '../
 import { useAppStore } from '../state/store';
 import { CapsLabel } from './CapsLabel';
 import { fmt, fmtDateTime, fmtDuration, fmtLat } from './format';
+import { apsisLabelLayout } from './orbitChartLayout';
 import styles from './OrbitCharts.module.css';
 
 /** Поле слева под подписи оси, высота одного графика, отступы сверху и снизу — px. */
@@ -127,6 +128,7 @@ export function OrbitCharts() {
     go(target);
   };
   const nowSec = Math.round((now.timeMs - profile.startMs) / 1000);
+  const apsisLayout = apsisLabelLayout(xOf(profile.apsisMs) - GUTTER, plotW, GUTTER);
   const moment = archive ? `${fmtDateTime(now.timeMs)} UTC` : `${fmtDuration(nowSec)} после перицентра`;
   const valueText = moment + ' · ' + CHARTS.map((c) => `${c.label.replace(/ \S+$/, '').toLowerCase()} ${c.show(c.value(now))}`).join(', ');
 
@@ -163,11 +165,12 @@ export function OrbitCharts() {
             <Chart key={c.key} def={c} profile={profile} width={width} xOf={xOf} now={now} hover={hover} shown={shown} />
           ))}
         {width > 0 && (
-          <div className={styles.axis} style={{ paddingLeft: GUTTER }}>
+          <div className={styles.axis} style={{ paddingLeft: GUTTER }} data-stacked={apsisLayout.stacked || undefined}>
             <span>{archive ? archiveDate.format(profile.startMs) : 'перицентр'}</span>
             <span
               className={styles.axisMark}
-              style={{ left: xOf(profile.apsisMs) }}
+              data-stacked={apsisLayout.stacked || undefined}
+              style={{ left: apsisLayout.left }}
               title={archive ? `${fmtDateTime(profile.apsisMs)} UTC` : undefined}
             >
               {archive ? 'перицентр' : 'апоцентр'}

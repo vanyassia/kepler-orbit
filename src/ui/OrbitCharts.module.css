@@ -108,10 +108,19 @@
   line-height: var(--lh-ui);
 }
 
+.axis[data-stacked='true'] {
+  padding-bottom: 16px;
+}
+
 .axisMark {
   position: absolute;
   top: 0;
+  white-space: nowrap;
   transform: translateX(-50%);
+}
+
+.axisMark[data-stacked='true'] {
+  top: 16px;
 }
 
 .caption {

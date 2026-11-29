@@ -8,7 +8,7 @@ import type { CameraMode } from '../../state/store';
 import { useAppStore } from '../../state/store';
 import { LayersMenu, RevsControl } from '../../ui/LayersMenu';
 import { rovingKeyDown, rovingTabIndex } from '../../ui/roving';
-import { LIGHT_DEVICE, SURFACE_CREDIT } from '../assets';
+import { LIGHT_DEVICE, surfaceCredit } from '../assets';
 import { registerSnapshot } from '../snapshot';
 import { CAMERA_FOV, GlobeScene } from './GlobeScene';
 import styles from './GlobeView.module.css';
@@ -31,6 +31,7 @@ export default function GlobeView() {
   const quality = useAppStore((s) => s.quality);
   const setQuality = useAppStore((s) => s.setQuality);
   const body = useAppStore((s) => s.body);
+  const venusClouds = useAppStore((s) => s.layers.venusClouds && s.layers.imagery);
   const withBody = { earth: 'С Землёй', moon: 'С Луной', mars: 'С Марсом', venus: 'С Венерой', saturn: 'С Сатурном', mercury: 'С Меркурием' }[body];
   const historical = useAppStore((s) => archiveWindow(s.record?.elements.body, s.record?.elements.noradId));
   const overlay = useRef<HTMLDivElement>(null);
@@ -146,7 +147,7 @@ export default function GlobeView() {
           {!historical && <RevsControl />}
           {body !== 'earth' || !ultraSupported ? (
             <p className={styles.quality}>
-              {SURFACE_CREDIT[body]}
+              {surfaceCredit(body, venusClouds)}
               {body === 'saturn' && <><br />Кольца: NASA / JPL / Space Science Institute</>}
             </p>
           ) : <div className={styles.quality}>

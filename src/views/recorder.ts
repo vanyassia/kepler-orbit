@@ -56,6 +56,11 @@ export function startRecording(o: RecordOptions): string | null {
   canvas.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.001;pointer-events:none';
   document.body.appendChild(canvas);
   const ctx = canvas.getContext('2d')!;
+  const releaseCanvas = () => {
+    canvas.width = 0;
+    canvas.height = 0;
+    canvas.remove();
+  };
 
   const type = pickVideoType((t) => MediaRecorder.isTypeSupported(t));
   let stream: MediaStream | undefined;
@@ -65,7 +70,7 @@ export function startRecording(o: RecordOptions): string | null {
     rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: videoBitrate(width, height) });
   } catch (e) {
     stream?.getTracks().forEach((track) => track.stop());
-    canvas.remove();
+    releaseCanvas();
     console.warn('Запись видео не началась:', e);
     return 'Браузер не дал записать видео';
   }
@@ -97,7 +102,7 @@ export function startRecording(o: RecordOptions): string | null {
     published = true;
     stopClock();
     stream?.getTracks().forEach((t) => t.stop());
-    canvas.remove();
+    releaseCanvas();
     stopActive = null;
     const mime = rec.mimeType || type || 'video/webm';
     const blob = new Blob(chunks, { type: mime.split(';')[0] });
@@ -154,7 +159,7 @@ export function startRecording(o: RecordOptions): string | null {
   } catch (e) {
     // Кодировщик не запустился: вернуть прежнее ускорение и убрать холст записи
     stream?.getTracks().forEach((t) => t.stop());
-    canvas.remove();
+    releaseCanvas();
     app.setSpeed(before.speed);
     app.setPlaying(before.playing);
     app.setSimTime(before.time);

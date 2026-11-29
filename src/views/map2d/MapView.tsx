@@ -506,7 +506,13 @@ export default function MapView() {
       });
     };
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      for (const offscreen of [lights, lightsScaled, base, lines, masks.dark, masks.lights]) {
+        offscreen.width = 0;
+        offscreen.height = 0;
+      }
+    };
   }, []);
 
   // Координаты под курсором и подсветка города

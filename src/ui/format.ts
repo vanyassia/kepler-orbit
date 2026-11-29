@@ -22,6 +22,24 @@ export function revsLabel(n: number): string {
   return `${n}\u00a0${word}`;
 }
 
+/** Пояснение к интервалу «Как на экране» в окне выгрузки. */
+export function shownRangeNote(
+  revsBack: number,
+  revsForward: number,
+  span: { back: number; forward: number },
+  repeatRevs?: number,
+  archiveLabel?: string | null,
+): string {
+  if (archiveLabel) return `Архивный ${archiveLabel}. `;
+  if (repeatRevs) {
+    return `Повторяющаяся трасса (цикл ${revsLabel(repeatRevs)}): ${revsLabel(span.back)} назад и ${revsLabel(span.forward)} вперёд от текущего момента. `;
+  }
+  if (Math.abs(span.back - revsBack) > 1e-6 || Math.abs(span.forward - revsForward) > 1e-6) {
+    return 'Показанный участок трассы (как на карте и глобусе). ';
+  }
+  return `${revsLabel(revsBack)} назад и ${revsLabel(revsForward)} вперёд от текущего момента. `;
+}
+
 /** Широта: 55,756° с. ш. */
 export function fmtLat(deg: number, digits = 3): string {
   return `${fmt(Math.abs(deg), digits)}° ${deg >= 0 ? 'с. ш.' : 'ю. ш.'}`;

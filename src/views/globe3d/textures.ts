@@ -80,7 +80,29 @@ function useTex(renderer: WebGLRenderer, urls: string[], kind: TextureKind, anis
   return loaded?.base === base ? loaded?.texture ?? null : null;
 }
 
-export function useEarthTextures(quality: Quality, gl: WebGLRenderer, body: BodyId = 'earth'): EarthTextures {
+/** Какие снимки поверхности/облаков нужно скачать для выбранного тела и режима. */
+export function globeTexturePlan(
+  body: BodyId,
+  quality: Quality,
+  ultraOk: boolean,
+  lightDevice: boolean,
+  venusCloudsOn: boolean,
+): { day: string[]; venusClouds: string[] } {
+  if (body === 'venus') {
+    return venusCloudsOn
+      ? { day: NONE, venusClouds: [...VENUS_CLOUDS] }
+      : { day: [...SURFACE.venus], venusClouds: NONE };
+  }
+  if (body === 'earth') {
+    const day = quality === 'ultra' && ultraOk && !lightDevice
+      ? [TEXTURES.day2k, TEXTURES.day8k, TEXTURES.day16k]
+      : [...SURFACE.earth];
+    return { day, venusClouds: NONE };
+  }
+  return { day: [...SURFACE[body]], venusClouds: NONE };
+}
+
+export function useEarthTextures(quality: Quality, gl: WebGLRenderer, body: BodyId = 'earth', venusCloudsOn = false): EarthTextures {
   const anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
   const ultraOk = gl.capabilities.maxTextureSize >= 16384;
   const [epoch, setEpoch] = useState(0);
@@ -90,26 +112,24 @@ export function useEarthTextures(quality: Quality, gl: WebGLRenderer, body: Body
     canvas.addEventListener('webglcontextrestored', restored);
     return () => canvas.removeEventListener('webglcontextrestored', restored);
   }, [gl]);
-  const dayUrls = useMemo(
-    () =>
-      body !== 'earth'
-        ? [...SURFACE[body]]
-        : quality === 'ultra' && ultraOk && !LIGHT_DEVICE
-          ? [TEXTURES.day2k, TEXTURES.day8k, TEXTURES.day16k]
-          : [...SURFACE.earth],
-    [quality, ultraOk, body],
+  const plan = useMemo(
+    () => globeTexturePlan(body, quality, ultraOk, LIGHT_DEVICE, venusCloudsOn),
+    [body, quality, ultraOk, venusCloudsOn],
   );
-  const day = useTex(gl, dayUrls, 'color', anisotropy, epoch);
+  const day = useTex(gl, plan.day, 'color', anisotropy, epoch);
+  const venusClouds = useTex(gl, plan.venusClouds, 'color', anisotropy, epoch);
   // Остальное — когда глобус уже виден, чтобы первый снимок не делил канал с тяжёлыми файлами.
-  // Огни, облака, рельеф и маска океанов есть только у Земли — для Луны и Марса не скачиваются
-  const shown = !!day;
-  const earth = shown && body === 'earth';
-  const venus = shown && body === 'venus';
+  // Огни, облака, рельеф и маска океанов есть только у Земли — для других тел не скачиваются
+  const activeSurface = body === 'venus' && venusCloudsOn ? venusClouds : day;
+  const [starsReady, setStarsReady] = useState(false);
+  useEffect(() => {
+    if (activeSurface) setStarsReady(true);
+  }, [activeSurface]);
+  const earth = !!day && body === 'earth';
   const night = useTex(gl, earth ? [...NIGHT_LIGHTS] : NONE, 'color', anisotropy, epoch);
   const clouds = useTex(gl, earth ? [TEXTURES.clouds] : NONE, 'mask', anisotropy, epoch);
-  const venusClouds = useTex(gl, venus ? [...VENUS_CLOUDS] : NONE, 'color', anisotropy, epoch);
   const normal = useTex(gl, earth ? [TEXTURES.normal] : NONE, 'data', anisotropy, epoch);
   const specular = useTex(gl, earth ? [TEXTURES.specular] : NONE, 'mask', 1, epoch);
-  const stars = useTex(gl, shown ? [TEXTURES.stars] : NONE, 'color', 1, epoch);
+  const stars = useTex(gl, starsReady ? [TEXTURES.stars] : NONE, 'color', 1, epoch);
   return { day, night, clouds, venusClouds, normal, specular, stars };
 }

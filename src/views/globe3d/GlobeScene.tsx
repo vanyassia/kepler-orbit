@@ -233,7 +233,8 @@ export function GlobeScene({ overlay, onReady }: { overlay: React.RefObject<HTML
   const revsBack = useAppStore((s) => s.revsBack);
   const revsForward = useAppStore((s) => s.revsForward);
   const bodyId = useAppStore((s) => s.body);
-  const tex = useEarthTextures(quality, gl, bodyId);
+  const venusCloudsWanted = bodyId === 'venus' && layers.venusClouds && layers.imagery;
+  const tex = useEarthTextures(quality, gl, bodyId, venusCloudsWanted);
   const polarRatio = bodyId === 'saturn' ? SATURN_POLAR_RATIO : 1;
   const saturnGeometry = useMemo(() => bodyId === 'saturn' ? saturnGlobeGeometry() : null, [bodyId]);
   useEffect(() => () => saturnGeometry?.dispose(), [saturnGeometry]);
@@ -375,10 +376,10 @@ export function GlobeScene({ overlay, onReady }: { overlay: React.RefObject<HTML
     if (look.atmo) mats.atmosphere.uniforms.atmoColor.value.set(...look.atmo);
   }, [tex.day, tex.night, tex.normal, tex.specular, tex.clouds, tex.venusClouds, layers.venusClouds, layers.imagery, mats, bodyId, blank]);
 
-  // Глобус готов, когда загружен хотя бы первый (лёгкий) дневной снимок
+  // Глобус готов, когда загружен хотя бы первый (лёгкий) снимок поверхности или облаков Венеры
   useEffect(() => {
-    if (tex.day) onReady?.();
-  }, [tex.day, onReady]);
+    if (tex.day || tex.venusClouds) onReady?.();
+  }, [tex.day, tex.venusClouds, onReady]);
 
   useEffect(() => {
     mats.earth.uniforms.cloudsOn.value = layers.clouds && bodyId === 'earth' ? 1 : 0;
@@ -881,50 +882,56 @@ export function GlobeScene({ overlay, onReady }: { overlay: React.RefObject<HTML
         lines.past.setPoints([], 0);
         lines.future.setPoints([], 0);
         shownRevision.current = -1;
-        return;
-      }
-      if (w.revision === shownRevision.current && shownRevs.current?.offsetAt(t) === 0) {
-        geoToLocal(w.current.lat, w.current.lon, TRACK_R, tmp.v, polarRatio);
-        lines.past.moveLast(tmp.v.x, tmp.v.y, tmp.v.z);
-        lines.future.moveFirst(tmp.v.x, tmp.v.y, tmp.v.z);
-      } else {
-        shownRevision.current = w.revision;
-        const revs = new Revolutions(o, t, span.back, span.forward);
-        shownRevs.current = revs;
-        const fill = (pts: TrackWindow['past'], arr: Float32Array, rgb: Float32Array) => {
-          const n = Math.min(pts.length, MAX_WINDOW_POINTS);
-          for (let k = 0; k < n; k++) {
-            geoToLocal(pts[k].lat, pts[k].lon, TRACK_R, tmp.v, polarRatio);
-            arr[k * 3] = tmp.v.x;
-            arr[k * 3 + 1] = tmp.v.y;
-            arr[k * 3 + 2] = tmp.v.z;
-            const c = revColor(revs.offsetAt(pts[k].timeMs));
-            rgb[k * 3] = c.r;
-            rgb[k * 3 + 1] = c.g;
-            rgb[k * 3 + 2] = c.b;
-          }
-          return n;
-        };
-        lines.past.setPoints(buf.past, fill(w.past, buf.past, buf.pastRgb), buf.pastRgb);
-        lines.future.setPoints(buf.future, fill(w.future, buf.future, buf.futureRgb), buf.futureRgb);
-        const first = w.past[0];
-        const last = w.future[w.future.length - 1];
-        geoToLocal(first.lat, first.lon, TRACK_R, startMarker.current.position, polarRatio);
-        geoToLocal(last.lat, last.lon, TRACK_R, endMarker.current.position, polarRatio);
-        startMarker.current.visible = w.past.length > 1;
-
-        // Начала следующих витков: точные подспутниковые точки в моменты восходящих узлов
-        const windowEnd = t + span.forward * o.T * 1000;
+        shownRevs.current = null;
         nodeLocal.current = [];
-        for (const n of revs.nodes) {
-          if (n <= t || n > windowEnd) continue;
-          const p = source.at(n);
-          if (p) nodeLocal.current[revs.offsetAt(n)] = geoToLocal(p.lat, p.lon, TRACK_R, undefined, polarRatio);
-        }
-      }
+        startMarker.current.visible = false;
+        endMarker.current.visible = false;
+        subMarker.current.visible = false;
+      } else {
+        endMarker.current.visible = true;
+        if (w.revision === shownRevision.current && shownRevs.current?.offsetAt(t) === 0) {
+          geoToLocal(w.current.lat, w.current.lon, TRACK_R, tmp.v, polarRatio);
+          lines.past.moveLast(tmp.v.x, tmp.v.y, tmp.v.z);
+          lines.future.moveFirst(tmp.v.x, tmp.v.y, tmp.v.z);
+        } else {
+          shownRevision.current = w.revision;
+          const revs = new Revolutions(o, t, span.back, span.forward);
+          shownRevs.current = revs;
+          const fill = (pts: TrackWindow['past'], arr: Float32Array, rgb: Float32Array) => {
+            const n = Math.min(pts.length, MAX_WINDOW_POINTS);
+            for (let k = 0; k < n; k++) {
+              geoToLocal(pts[k].lat, pts[k].lon, TRACK_R, tmp.v, polarRatio);
+              arr[k * 3] = tmp.v.x;
+              arr[k * 3 + 1] = tmp.v.y;
+              arr[k * 3 + 2] = tmp.v.z;
+              const c = revColor(revs.offsetAt(pts[k].timeMs));
+              rgb[k * 3] = c.r;
+              rgb[k * 3 + 1] = c.g;
+              rgb[k * 3 + 2] = c.b;
+            }
+            return n;
+          };
+          lines.past.setPoints(buf.past, fill(w.past, buf.past, buf.pastRgb), buf.pastRgb);
+          lines.future.setPoints(buf.future, fill(w.future, buf.future, buf.futureRgb), buf.futureRgb);
+          const first = w.past[0];
+          const last = w.future[w.future.length - 1];
+          geoToLocal(first.lat, first.lon, TRACK_R, startMarker.current.position, polarRatio);
+          geoToLocal(last.lat, last.lon, TRACK_R, endMarker.current.position, polarRatio);
+          startMarker.current.visible = w.past.length > 1;
 
-      // Подспутниковая точка
-      subMarker.current.position.copy(geoToLocal(w.current.lat, w.current.lon, 1.003, tmp.w, polarRatio));
+          // Начала следующих витков: точные подспутниковые точки в моменты восходящих узлов
+          const windowEnd = t + span.forward * o.T * 1000;
+          nodeLocal.current = [];
+          for (const n of revs.nodes) {
+            if (n <= t || n > windowEnd) continue;
+            const p = source.at(n);
+            if (p) nodeLocal.current[revs.offsetAt(n)] = geoToLocal(p.lat, p.lon, TRACK_R, undefined, polarRatio);
+          }
+        }
+
+        // Подспутниковая точка
+        subMarker.current.position.copy(geoToLocal(w.current.lat, w.current.lon, 1.003, tmp.w, polarRatio));
+      }
 
       // Подпись спутника (10 раз в секунду)
       const now = performance.now();

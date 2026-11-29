@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fmtDuration, fmtOffset } from '../format';
+import { fmtDuration, fmtOffset, shownRangeNote } from '../format';
+import { apsisLabelLayout } from '../orbitChartLayout';
 
 describe('Длительность', () => {
   it('обычные значения', () => {
@@ -25,5 +26,30 @@ describe('fmtOffset: сдвиг от текущего времени', () => {
     expect(fmtOffset(-hours)).toBe('65\u00a0лет');
     expect(fmtOffset(24 * 365.25 * 2.5)).toBe('2\u00a0года');
     expect(fmtOffset(24 * 365.25 * 21.2)).toBe('21\u00a0год');
+  });
+});
+
+describe('shownRangeNote: подпись интервала «Как на экране»', () => {
+  it('описывает архив, повторяющуюся трассу, долгую и обычную орбиты', () => {
+    expect(shownRangeNote(1, 2, { back: 1, forward: 2 }, undefined, 'виток, 5–12 сентября 2017')).toBe('Архивный виток, 5–12 сентября 2017. ');
+    expect(shownRangeNote(1, 2, { back: 1, forward: 4 }, 5)).toBe('Повторяющаяся трасса (цикл 5\u00a0витков): 1\u00a0виток назад и 4\u00a0витка вперёд от текущего момента. ');
+    expect(shownRangeNote(1, 2, { back: 0.04, forward: 0.08 })).toBe('Показанный участок трассы (как на карте и глобусе). ');
+    expect(shownRangeNote(1, 2, { back: 1, forward: 2 })).toBe('1\u00a0виток назад и 2\u00a0витка вперёд от текущего момента. ');
+  });
+});
+
+describe('apsisLabelLayout: подпись апсиды на графиках за виток', () => {
+  it('оставляет подпись в одной строке в середине (Кассини) и переносит у края (MESSENGER)', () => {
+    const cassini = apsisLabelLayout(125, 250, 70);
+    expect(cassini).toEqual({ left: 195, stacked: false });
+
+    const messenger = apsisLabelLayout(203, 250, 70);
+    expect(messenger.stacked).toBe(true);
+    expect(messenger.left).toBe(273);
+
+    // У самого края подпись не выходит за пределы графика
+    const rightEdge = apsisLabelLayout(248, 250, 70);
+    expect(rightEdge.stacked).toBe(true);
+    expect(rightEdge.left).toBe(70 + 250 - 34);
   });
 });

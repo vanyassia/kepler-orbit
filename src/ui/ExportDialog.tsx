@@ -29,7 +29,7 @@ import { trackSpan } from '../views/trackCache';
 import { SOURCE_LABELS } from './DataStatus';
 import { canShareFile, copyText, downloadBlob, shareFile } from './download';
 import styles from './ExportDialog.module.css';
-import { fmt, fmtDateTime, fmtDuration, revsLabel } from './format';
+import { fmt, fmtDateTime, fmtDuration, shownRangeNote } from './format';
 import { rovingKeyDown, rovingTabIndex } from './roving';
 import base from './TleDialog.module.css';
 import { satelliteTitle } from './satelliteTitle';
@@ -154,13 +154,13 @@ function ExportForm({ orbit, onClose }: { orbit: PreparedOrbit; onClose: () => v
   // Интервал таблицы
   const historical = archiveWindow(el.body, el.noradId);
   const { startMs, endMs } = orbitTimeBounds(el);
+  const shownSpan = useMemo(() => trackSpan(orbit, revsBack, revsForward), [orbit, revsBack, revsForward]);
   const requestedRange = useMemo(() => {
     switch (prefs.range) {
       case 'shown': {
         if (historical) return { from: historical.startMs, to: historical.endMs };
-        const span = trackSpan(orbit, revsBack, revsForward);
         // Края — на целых секундах, как строки таблицы
-        return { from: now - Math.round(span.back * orbit.T) * 1000, to: now + Math.round(span.forward * orbit.T) * 1000 };
+        return { from: now - Math.round(shownSpan.back * orbit.T) * 1000, to: now + Math.round(shownSpan.forward * orbit.T) * 1000 };
       }
       case 'rev':
         return forwardExportRange(now, Math.round(orbit.T) * 1000, startMs, endMs);
@@ -169,7 +169,7 @@ function ExportForm({ orbit, onClose }: { orbit: PreparedOrbit; onClose: () => v
       case 'custom':
         return { from: fromInputValue(customFrom), to: fromInputValue(customTo) };
     }
-  }, [prefs.range, orbit, now, revsBack, revsForward, customFrom, customTo, historical, startMs, endMs]);
+  }, [prefs.range, orbit, now, shownSpan, customFrom, customTo, historical, startMs, endMs]);
   const range = { from: Math.max(startMs, requestedRange.from), to: Math.min(endMs, requestedRange.to) };
   const rangeError = !Number.isFinite(range.from) || !Number.isFinite(range.to)
     ? 'Заполните начало и конец интервала'
@@ -373,7 +373,7 @@ function ExportForm({ orbit, onClose }: { orbit: PreparedOrbit; onClose: () => v
                 </div>
               ) : (
                 <p className={styles.note}>
-                  {prefs.range === 'shown' && (historical ? `Архивный ${historical.label}. ` : <>{revsLabel(revsBack)} назад и {revsLabel(revsForward)} вперёд от текущего момента. </>)}
+                  {prefs.range === 'shown' && shownRangeNote(revsBack, revsForward, shownSpan, el.repeatRevs, historical?.label)}
                   {!rangeError && (
                     <span className="num">
                       {fmtDateTime(range.from)} — {fmtDateTime(range.to)} UTC

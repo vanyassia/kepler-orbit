@@ -7,6 +7,8 @@ import { levelWidths, redChannel, type ImageReply, type ImageRequest } from './i
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 const images = new Map<number, ImageBitmap>();
+let chunkCanvas: OffscreenCanvas | null = null;
+let chunkCtx: OffscreenCanvasRenderingContext2D | null = null;
 
 async function decode(url: string): Promise<ImageBitmap> {
   const res = await fetch(url);
@@ -23,12 +25,18 @@ async function open(id: number, url: string) {
 /** Порция строк снизу вверх: так их ждёт WebGL (иначе снимок оказался бы перевёрнут). */
 function chunk(id: number, y: number, rows: number, channels: 1 | 4) {
   const bitmap = images.get(id)!;
-  const canvas = new OffscreenCanvas(bitmap.width, rows);
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-  ctx.imageSmoothingEnabled = false;
-  ctx.setTransform(1, 0, 0, -1, 0, rows);
-  ctx.drawImage(bitmap, 0, bitmap.height - y - rows, bitmap.width, rows, 0, 0, bitmap.width, rows);
-  const rgba = ctx.getImageData(0, 0, bitmap.width, rows).data;
+  // Переиспользуем один холст между порциями, чтобы не плодить буферы памяти в Safari.
+  if (!chunkCanvas || !chunkCtx) {
+    chunkCanvas = new OffscreenCanvas(bitmap.width, rows);
+    chunkCtx = chunkCanvas.getContext('2d', { willReadFrequently: true })!;
+  } else if (chunkCanvas.width !== bitmap.width || chunkCanvas.height !== rows) {
+    chunkCanvas.width = bitmap.width;
+    chunkCanvas.height = rows;
+  }
+  chunkCtx.imageSmoothingEnabled = false;
+  chunkCtx.setTransform(1, 0, 0, -1, 0, rows);
+  chunkCtx.drawImage(bitmap, 0, bitmap.height - y - rows, bitmap.width, rows, 0, 0, bitmap.width, rows);
+  const rgba = chunkCtx.getImageData(0, 0, bitmap.width, rows).data;
   const data = channels === 1 ? redChannel(rgba) : new Uint8Array(rgba.buffer);
   return { id, y, rows, data };
 }
@@ -70,6 +78,12 @@ scope.onmessage = async ({ data: msg }: MessageEvent<ImageRequest>) => {
     } else {
       images.get(msg.id)?.close();
       images.delete(msg.id);
+      if (images.size === 0 && chunkCanvas) {
+        chunkCanvas.width = 0;
+        chunkCanvas.height = 0;
+        chunkCanvas = null;
+        chunkCtx = null;
+      }
     }
   } catch (e) {
     scope.postMessage({ id: msg.id, error: String(e) } satisfies ImageReply);

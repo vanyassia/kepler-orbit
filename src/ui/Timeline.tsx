@@ -58,7 +58,7 @@ export function Timeline() {
     };
   }, [dragging]);
 
-  const live = playing && speed === 1 && Math.abs(t - now) < 3000;
+  const live = !historical && !flight && playing && speed === 1 && Math.abs(t - now) < 3000;
   const offsetH = (t - now) / 3_600_000;
 
   return (

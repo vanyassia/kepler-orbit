@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SURFACE_CREDIT, surfaceCredit, VENUS_CLOUDS, VENUS_CLOUDS_CREDIT } from '../assets';
+import { SURFACE, SURFACE_CREDIT, surfaceCredit, TEXTURES, VENUS_CLOUDS, VENUS_CLOUDS_CREDIT } from '../assets';
+import { globeTexturePlan } from '../globe3d/textures';
 import { VENUS_CLOUD_PERIOD_MS, venusCloudShift } from '../venusClouds';
 
 describe('Облачный слой Венеры', () => {
@@ -25,10 +26,17 @@ describe('Облачный слой Венеры', () => {
     expect(surfaceCredit('venus', false)).toBe(SURFACE_CREDIT.venus);
     expect(surfaceCredit('venus', true)).toBe(VENUS_CLOUDS_CREDIT);
     expect(surfaceCredit('venus', true)).not.toContain('Magellan');
-    for (const body of ['earth', 'moon', 'mars', 'saturn'] as const) {
+    for (const body of ['earth', 'moon', 'mars', 'saturn', 'mercury'] as const) {
       expect(surfaceCredit(body, false)).toBe(SURFACE_CREDIT[body]);
       expect(surfaceCredit(body, true)).toBe(SURFACE_CREDIT[body]);
     }
+  });
+
+  it('план текстур 3D-глобуса не скачивает лишний слой Венеры', () => {
+    expect(globeTexturePlan('venus', 'standard', true, false, false)).toEqual({ day: [...SURFACE.venus], venusClouds: [] });
+    expect(globeTexturePlan('venus', 'standard', true, false, true)).toEqual({ day: [], venusClouds: [...VENUS_CLOUDS] });
+    expect(globeTexturePlan('earth', 'ultra', true, false, false).day).toEqual([TEXTURES.day2k, TEXTURES.day8k, TEXTURES.day16k]);
+    expect(globeTexturePlan('earth', 'ultra', true, true, false).day).toEqual([...SURFACE.earth]);
   });
 
   it('список текстур облаков Венеры указывает на подготовленные WebP-файлы', () => {
