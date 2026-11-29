@@ -1,4 +1,5 @@
 .bar {
+  position: relative;
   grid-area: top;
   display: flex;
   align-items: center;
@@ -168,22 +169,20 @@
   }
 }
 
-/* У поиска своя строка, когда шесть кнопок тел занимают почти всю ширину шапки. */
+/* На телефоне логотип уступает место выбору тела и поиску — всё помещается в одну строку */
 @media (max-width: 540px) {
   .bar {
-    flex-wrap: wrap;
-    align-content: center;
-    gap: 4px var(--sp-2);
-    padding: env(safe-area-inset-top) max(var(--sp-3), env(safe-area-inset-right)) 0 max(var(--sp-3), env(safe-area-inset-left));
+    gap: var(--sp-2);
   }
 
   .brand {
     display: none;
   }
+}
 
-  .bar .search {
-    order: 1;
-    flex: 0 0 100%;
-    max-width: none;
+@media (max-width: 360px) {
+  .bar {
+    gap: 6px;
+    padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
   }
 }

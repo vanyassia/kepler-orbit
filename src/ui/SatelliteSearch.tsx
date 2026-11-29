@@ -15,7 +15,7 @@ type Popular = { kind: 'popular'; noradId: number; title: string; note: string; 
 type Item = Popular | { kind: 'result'; record: SatelliteRecord };
 
 /** Поиск спутника: по своему списку (в том числе по-русски), каталогу CelesTrak (латиницей) и номеру NORAD. */
-export function SatelliteSearch({ className }: { className: string }) {
+export function SatelliteSearch({ className }: { className?: string }) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -116,7 +116,7 @@ export function SatelliteSearch({ className }: { className: string }) {
   };
 
   return (
-    <div className={`${styles.root} ${className}`} ref={rootRef}>
+    <div className={className ? `${styles.root} ${className}` : styles.root} ref={rootRef}>
       <label className={styles.field}>
         {busy ? <LoaderCircle className={styles.spin} size={16} /> : <Search size={16} />}
         <span className="visually-hidden">Поиск спутника</span>

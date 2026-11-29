@@ -149,9 +149,3 @@
   --field-edge: #827784;
   --space-glow: #252228;
 }
-
-@media (max-width: 540px) {
-  :root {
-    --topbar-h: 94px;
-  }
-}

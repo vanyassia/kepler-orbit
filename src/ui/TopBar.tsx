@@ -36,7 +36,7 @@ export function TopBar() {
         </span>
       </div>
       <BodySwitcher />
-      <SatelliteSearch className={styles.search} />
+      <SatelliteSearch />
       <div className={styles.right}>
         <DataStatus />
         <button

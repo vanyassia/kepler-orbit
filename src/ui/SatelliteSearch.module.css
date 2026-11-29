@@ -208,9 +208,14 @@
 }
 
 @media (max-width: 720px) {
-  /* На телефоне шапка сама собрана под поле поиска: оно забирает всё оставшееся место */
+  /* На телефоне поиск стоит в одной строке с выбором тела, а список результатов раскрывается на всю ширину шапки */
   .root {
+    position: static;
     min-width: 0;
+  }
+  .dropdown {
+    left: max(var(--sp-3), env(safe-area-inset-left));
+    right: max(var(--sp-3), env(safe-area-inset-right));
   }
   .field input {
     font-size: 16px;
@@ -223,5 +228,12 @@
   }
   .kbd {
     display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .field {
+    gap: 6px;
+    padding-inline: 7px;
   }
 }
