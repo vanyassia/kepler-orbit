@@ -208,6 +208,33 @@ test('P01, P02. Снимок виден до сети и карта не заг�
   await expect(page.getByRole('button', { name: /Источник данных.*CelesTrak, онлайн/ })).toBeVisible();
 });
 
+for (const fallback of ['повтор', 'подробный снимок'] as const) {
+  test(`Дневная текстура восстанавливается после ошибки загрузки: ${fallback}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const preview = /\/textures\/earth_day_2k\.webp(?:\?|$)/;
+    const fixture = (route: Route) => route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="1024"><rect width="100%" height="100%" fill="#1ee33a"/></svg>',
+    });
+    let requests = 0;
+    await page.route(preview, (route) => {
+      requests++;
+      return fallback === 'повтор' && new URL(route.request().url()).searchParams.has('texture-retry')
+        ? fixture(route) : route.fulfill({ status: 503, body: '' });
+    });
+    if (fallback === 'подробный снимок') await page.route('**/textures/earth_day_8k.webp', fixture);
+
+    await page.goto('/?sat=-9611&view=2d');
+    await expect(heading(page, 'Восток-1')).toBeVisible();
+    const map = page.getByRole('application', { name: /Карта с трассой/ });
+    await expect.poll(() => map.evaluate((canvas: HTMLCanvasElement) => {
+      const px = canvas.getContext('2d')!.getImageData(Math.round(canvas.width * 0.68), Math.round(canvas.height * 0.40), 1, 1).data;
+      return px[1];
+    }), { timeout: 8000 }).toBeGreaterThan(170);
+    expect(requests).toBe(2);
+  });
+}
+
 async function recordVideo(page: Page, releaseMap?: () => void) {
   await page.getByRole('button', { name: 'Выгрузка данных', exact: true }).first().click();
   const dialog = page.getByRole('dialog');

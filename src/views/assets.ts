@@ -92,16 +92,29 @@ export function surfaceCredit(body: BodyId, venusClouds = false): string {
 
 const loadingImages = new Map<string, Promise<HTMLImageElement>>();
 
-/** Загрузка и декодирование изображения (декодирование — вне основного потока). */
-export function loadImage(url: string, priority: 'high' | 'low' = 'high'): Promise<HTMLImageElement> {
+/** Браузер загружает снимок и декодирует его асинхронно. */
+export function loadImage(url: string, priority: 'high' | 'low' = 'high', timeoutMs = 0): Promise<HTMLImageElement> {
   let p = loadingImages.get(url);
   if (!p) {
     p = new Promise<HTMLImageElement>((resolve, reject) => {
       const img = new Image();
+      const timeout = timeoutMs ? setTimeout(() => {
+        img.onload = null;
+        img.onerror = null;
+        img.removeAttribute('src');
+        reject(new Error(`Истекло время загрузки ${url}`));
+      }, timeoutMs) : undefined;
+      const ready = () => {
+        clearTimeout(timeout);
+        resolve(img);
+      };
       img.decoding = 'async';
       img.fetchPriority = priority;
-      img.onload = () => img.decode().then(() => resolve(img), () => resolve(img));
-      img.onerror = () => reject(new Error(`Не удалось загрузить ${url}`));
+      img.onload = () => { void img.decode().then(ready, ready); };
+      img.onerror = () => {
+        clearTimeout(timeout);
+        reject(new Error(`Не удалось загрузить ${url}`));
+      };
       img.src = url;
     });
     void p.then(() => loadingImages.delete(url), () => loadingImages.delete(url));
@@ -110,30 +123,57 @@ export function loadImage(url: string, priority: 'high' | 'low' = 'high'): Promi
   return p;
 }
 
-/** Снимок для карты: готовые уменьшенные копии по возрастанию и полный файл, который грузится только при сильном приближении. */
+/** Снимок для карты и его уровни детализации по возрастанию ширины. */
 export interface MapImage {
   levels: (ImageBitmap | HTMLImageElement)[];
   fullUrl: string | null;
   closed?: boolean;
 }
 
-/** На обычном масштабе карте достаточно уменьшенного файла. */
-function loadMapImage(url: string): Promise<(ImageBitmap | HTMLImageElement)[]> {
-  const plain = () => loadImage(url).then((img) => [img]);
+const PREVIEW_TIMEOUT_MS = 8000;
+
+/** Если лёгкий файл недоступен, фоновый поток готовит копии из подробного. */
+function loadMapFallback(url: string): Promise<MapImage> {
+  const plain = () => loadImage(url).then((img) => ({ levels: [img], fullUrl: null }));
   if (!OFF_THREAD) return plain();
   return askWorker<{ id: number; levels: ImageBitmap[]; complete: boolean }>({ type: 'levels', id: newImageId(), url }).then(
-    ({ levels }) => levels,
+    ({ levels, complete }) => ({ levels, fullUrl: complete ? null : url }),
     (e) => {
-      console.warn('Снимок карты загружается обычным способом:', url, e);
+      console.warn('Запасной снимок карты загружается обычным способом:', url, e);
       return plain();
     },
   );
 }
 
-/** Полный снимок нужен, когда карта в пикселях шире лёгкой копии. */
+async function loadMapPreview(url: string, fullUrl: string | undefined, isCurrent: () => boolean): Promise<MapImage | null> {
+  const preview = async (address: string): Promise<MapImage> => ({
+    levels: [await loadImage(address, 'high', PREVIEW_TIMEOUT_MS)],
+    fullUrl: fullUrl ?? null,
+  });
+  // Готовый снимок 2K можно сразу отдать браузеру. Фоновая подготовка нужна подробным файлам.
+  try {
+    return await preview(url);
+  } catch (e) {
+    if (!isCurrent()) return null;
+    console.warn('Повторная загрузка снимка карты без кэша:', url, e);
+  }
+
+  const retry = new URL(url, document.baseURI);
+  retry.searchParams.set('texture-retry', String(Date.now()));
+  try {
+    return await preview(retry.href);
+  } catch (e) {
+    if (!isCurrent()) return null;
+    if (!fullUrl) throw e;
+    console.warn('Лёгкий снимок недоступен, загружается подробный:', url, e);
+    return loadMapFallback(fullUrl);
+  }
+}
+
+/** Подробный снимок нужен, когда экран заметно шире имеющейся копии. */
 export function ensureFullImage(img: MapImage, px: number, onReady: () => void) {
   const url = img.fullUrl;
-  if (!url || img.closed || px <= img.levels[img.levels.length - 1].width) return;
+  if (!url || img.closed || px <= img.levels[img.levels.length - 1].width * 1.25) return;
   img.fullUrl = null;
   const plain = () => loadImage(url, 'low');
   const full = OFF_THREAD
@@ -165,13 +205,16 @@ export function useProgressiveImage(urls: readonly string[]): MapImage | null {
     if (!url) return;
     let alive = true;
     let image: MapImage | undefined;
-    void loadMapImage(url).then(
-      (levels) => {
-        image = { levels, fullUrl: fullUrl ?? null };
-        if (alive) setImage({ url, img: image });
-        else closeMapImage(image);
+    void loadMapPreview(url, fullUrl, () => alive).then(
+      (loaded) => {
+        if (!loaded) return;
+        image = loaded;
+        if (alive) setImage({ url, img: loaded });
+        else closeMapImage(loaded);
       },
-      (e) => console.warn('Снимок карты недоступен:', url, e),
+      (e) => {
+        if (alive) console.warn('Снимок карты недоступен:', url, e);
+      },
     );
     return () => {
       alive = false;

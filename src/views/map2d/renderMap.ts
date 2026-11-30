@@ -119,9 +119,9 @@ function clipToMap(ctx: CanvasRenderingContext2D, v: View) {
   ctx.clip();
 }
 
-/** Готовая копия почти совпадает с экраном и сглаживается просто; снимок целиком сильно уменьшается — ему нужно лучшее. */
+/** Лёгкой текстуре достаточно простого сглаживания, а полный снимок часто приходится сильно уменьшать. */
 export const smoothingFor = (img: ImageBitmap | HTMLImageElement | null): ImageSmoothingQuality =>
-  img instanceof HTMLImageElement ? 'high' : img && img.width > 4096 ? 'medium' : 'low';
+  img && img.width > 4096 ? 'medium' : 'low';
 
 /** Подложка: спутниковый снимок или схема. */
 export function renderBase(ctx: CanvasRenderingContext2D, sc: StaticScene, cloudShift: number | null): void {
