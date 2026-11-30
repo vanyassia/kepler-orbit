@@ -1,0 +1,77 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { initialView } from '../displayPreferences';
+import { useAppStore } from '../store';
+
+const storage = vi.hoisted(() => {
+  const values = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+  });
+  return values;
+});
+
+const KEY = 'kepler:prefs';
+
+beforeEach(() => {
+  useAppStore.setState(useAppStore.getInitialState(), true);
+  storage.clear();
+});
+
+describe('Вид при открытии', () => {
+  it('предпочитает вид из ссылки, иначе берёт настройку пользователя', () => {
+    expect(initialView('3d', 'earth', 'split')).toBe('3d');
+    expect(initialView(null, 'earth', 'split')).toBe('split');
+    expect(initialView('unknown', 'moon', '3d')).toBe('3d');
+  });
+
+  it('открывает Сатурн на глобусе, если в ссылке нет вида', () => {
+    expect(initialView(null, 'saturn', '2d')).toBe('3d');
+    expect(initialView('2d', 'saturn', '3d')).toBe('2d');
+  });
+});
+
+describe('Настройки отображения', () => {
+  it('восстанавливает стартовый вид и пояс из браузера', async () => {
+    const { setStartupView, setDisplayZone } = useAppStore.getState();
+    setStartupView('split');
+    setDisplayZone('local');
+    const saved = storage.get(KEY)!;
+    useAppStore.setState(useAppStore.getInitialState(), true);
+    storage.set(KEY, saved);
+
+    await useAppStore.persist.rehydrate();
+    expect(useAppStore.getState()).toMatchObject({ startupView: 'split', displayZone: 'local', view: '2d' });
+  });
+
+  it.each([{}, { startupView: 'unknown', displayZone: 'GMT' }])('читает прежние и ошибочные настройки', async (display) => {
+    storage.set(KEY, JSON.stringify({ version: 3, state: { ...display, layers: { cities: false }, revsForward: 5 } }));
+
+    await useAppStore.persist.rehydrate();
+    expect(useAppStore.getState()).toMatchObject({ startupView: '2d', displayZone: 'MSK', layers: { cities: false }, revsForward: 5 });
+  });
+
+  it('сбрасывает отображение и сохраняет свой спутник, его орбиту и поиск пролётов', () => {
+    const defaults = useAppStore.getInitialState();
+    const actions = useAppStore.getState();
+    actions.addCustom({
+      name: 'Свой спутник', body: 'earth', hPeri: 400, hApo: 420,
+      inclinationDeg: 51, raanDeg: 0, argPerigeeDeg: 0, meanAnomalyDeg: 0,
+    });
+    actions.setStartupView('3d');
+    actions.setDisplayZone('UTC');
+    actions.setCamera('board');
+    actions.setQuality('ultra');
+    actions.toggleLayer('grid');
+    actions.setRevs(3, 4);
+    actions.setPassDays(7);
+    const before = useAppStore.getState();
+
+    actions.resetDisplayPreferences();
+    const after = useAppStore.getState();
+    expect(after).toMatchObject({ startupView: '2d', displayZone: 'MSK', camera: 'free', quality: 'standard', layers: defaults.layers, revsBack: 1, revsForward: 2, passDays: 7 });
+    expect(after.customSats).toBe(before.customSats);
+    expect(after.orbit).toBe(before.orbit);
+    expect(JSON.parse(storage.get(KEY)!).state.customSats).toEqual(before.customSats);
+  });
+});

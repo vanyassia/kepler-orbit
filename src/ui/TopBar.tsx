@@ -6,6 +6,7 @@ import { DataStatus } from './DataStatus';
 import { ExportDialog } from './ExportDialog';
 import { startPresentation } from './Presentation';
 import { SatelliteSearch } from './SatelliteSearch';
+import { SettingsButton } from './SettingsButton';
 import styles from './TopBar.module.css';
 import { fmtTime } from './format';
 
@@ -61,6 +62,7 @@ export function TopBar() {
           <Download size={16} aria-hidden="true" />
           <span className={styles.btnLabel}>Выгрузка</span>
         </button>
+        <SettingsButton className={styles.iconBtn} />
         <div className={styles.clocks} role="group" aria-label="Текущее время">
           <span>
             <span className={styles.zone}>UTC</span> <span className="num">{fmtTime(now)}</span>

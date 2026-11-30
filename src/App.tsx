@@ -3,6 +3,7 @@ import styles from './App.module.css';
 import { useSimClock } from './hooks/useSimClock';
 import { DEFAULT_SATELLITE, legacyBodyFor } from './data/orbiters';
 import { isBodyId, type BodyId } from './physics/bodies';
+import { initialView } from './state/displayPreferences';
 import type { ViewMode } from './state/store';
 import { useAppStore } from './state/store';
 import { PresentationLayer } from './ui/Presentation';
@@ -12,17 +13,14 @@ import { TopBar } from './ui/TopBar';
 import { Workspace } from './ui/Workspace';
 import { PassSearchProvider } from './ui/usePassSearch';
 
-const VIEWS: ViewMode[] = ['split', '3d', '2d'];
-
 /** Спутник и вид из адреса страницы (?sat=25544&view=3d; для Луны и Марса — номер NAIF, ?sat=-85) — ссылкой можно поделиться. */
-function readUrl(): { sat: number; body: BodyId; view: ViewMode } {
+function readUrl(startupView: ViewMode): { sat: number; body: BodyId; view: ViewMode } {
   const q = new URLSearchParams(location.search);
   const sat = Number(q.get('sat'));
   const validSat = Number.isSafeInteger(sat) && sat !== 0;
   const requestedBody = q.get('body');
   const body = isBodyId(requestedBody) ? requestedBody : validSat ? legacyBodyFor(sat) : 'earth';
-  const view = q.get('view') as ViewMode | null;
-  return { sat: validSat ? sat : DEFAULT_SATELLITE[body], body, view: view && VIEWS.includes(view) ? view : body === 'saturn' ? '3d' : '2d' };
+  return { sat: validSat ? sat : DEFAULT_SATELLITE[body], body, view: initialView(q.get('view'), body, startupView) };
 }
 
 export function App() {
@@ -32,10 +30,11 @@ export function App() {
   const setSidebarOpen = useAppStore((s) => s.setSidebarOpen);
   const presenting = useAppStore((s) => s.presenting);
 
-  // Запуск: спутник и вид из адреса страницы, иначе — МКС на карте
+  // При запуске ссылка имеет приоритет над настройкой начального вида.
   useEffect(() => {
-    const { sat, body, view } = readUrl();
-    useAppStore.getState().setView(view);
+    const state = useAppStore.getState();
+    const { sat, body, view } = readUrl(state.startupView);
+    state.setView(view);
     void loadNorad(sat, body);
   }, [loadNorad]);
 
@@ -81,7 +80,8 @@ export function App() {
           if (s.body === 'earth') q.delete('body');
           else q.set('body', s.body);
         }
-        q.set('view', s.view);
+        // При смене спутника не превращаем начальный вид в явный выбор в ссылке.
+        if (s.view !== p.view) q.set('view', s.view);
         history.replaceState(null, '', `${location.pathname}?${q}`);
       }),
     [],

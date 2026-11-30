@@ -184,6 +184,10 @@
     gap: var(--sp-2);
   }
 
+  .right {
+    gap: var(--sp-2);
+  }
+
   .brand {
     display: none;
   }

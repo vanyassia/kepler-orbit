@@ -1,6 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { fmtDuration, fmtOffset, shownRangeNote } from '../format';
+import { fmtDateTime, fmtDuration, fmtOffset, fmtTime, shownRangeNote } from '../format';
 import { apsisLabelLayout } from '../orbitChartLayout';
+
+describe('Часовые пояса', () => {
+  const moment = Date.parse('2026-11-30T22:15:08Z');
+
+  it('учитывает переход на следующие сутки в МСК', () => {
+    expect(fmtDateTime(moment, 'UTC')).toBe('30.11.2026 22:15:08');
+    expect(fmtDateTime(moment, 'MSK')).toBe('01.12.2026 01:15:08');
+  });
+
+  it('берёт местное время с устройства', () => {
+    const date = new Date(moment);
+    const localClock = [date.getHours(), date.getMinutes(), date.getSeconds()].map((value) => String(value).padStart(2, '0')).join(':');
+    expect(fmtTime(moment, 'local')).toBe(localClock);
+    expect(fmtDateTime(moment, 'local', false)).toBe(`${date.toLocaleDateString('ru-RU')} ${localClock.slice(0, 5)}`);
+  });
+});
 
 describe('Длительность', () => {
   it('обычные значения', () => {

@@ -10,7 +10,7 @@ import { useMemo } from 'react';
 import type { Pass } from '../physics/passes';
 import { PASS_DAYS_OPTIONS, PASS_RADIUS_OPTIONS, useAppStore } from '../state/store';
 import { Revolutions, revolutionColor, trackSpan } from '../views/trackCache';
-import { fmt, fmtDateTime, fmtDuration, fmtLat, fmtLon } from './format';
+import { fmt, fmtDateTime, fmtDuration, fmtLat, fmtLon, ZONE_LABELS } from './format';
 import styles from './PassFinder.module.css';
 import { drawerSidebar, goToPass, usePassSearch } from './usePassSearch';
 
@@ -25,6 +25,7 @@ export function PassFinder() {
   const revsBack = useAppStore((s) => s.revsBack);
   const revsForward = useAppStore((s) => s.revsForward);
   const body = useAppStore((s) => s.body);
+  const zone = useAppStore((s) => s.displayZone);
   const orbit = search?.orbit;
   const t = search?.t ?? 0;
 
@@ -88,8 +89,8 @@ export function PassFinder() {
               <li key={p.timeMs}>
                 <button type="button" className={styles.pass} data-state={state} title="Перейти к этому моменту" onClick={() => goToPass(p)}>
                   <span className={`${styles.when} num`}>
-                    {fmtDateTime(p.timeMs, 'MSK')}
-                    <span className={styles.zone}> МСК</span>
+                    {fmtDateTime(p.timeMs, zone)}
+                    <span className={styles.zone} title={zone === 'local' ? 'Местное время' : undefined}> {ZONE_LABELS[zone]}</span>
                   </span>
                   <span className={`${styles.dist} num`}>
                     {fmt(p.distanceKm, p.distanceKm < 10 ? 1 : 0)}
@@ -113,7 +114,7 @@ export function PassFinder() {
               {' '}
               Ближе всего —{' '}
               <button type="button" className={styles.link} onClick={() => goToPass(result.closest!)}>
-                <span className="num">{fmt(result.closest.distanceKm)}</span> км, {fmtDateTime(result.closest.timeMs, 'MSK', false)} МСК
+                <span className="num">{fmt(result.closest.distanceKm)}</span> км, {fmtDateTime(result.closest.timeMs, zone, false)} {ZONE_LABELS[zone]}
               </button>
               .
             </>

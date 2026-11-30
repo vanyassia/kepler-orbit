@@ -19,8 +19,9 @@ import { archiveWindow, DEFAULT_SATELLITE, isOrbiterId, legacyBodyFor, loadOrbit
 import type { BodyId } from '../physics/bodies';
 import type { PreparedOrbit } from '../physics/propagate';
 import { prepareOrbit } from '../physics/propagate';
+import { DISPLAY_ZONES, isViewMode, type DisplayZone, type ViewMode } from './displayPreferences';
 
-export type ViewMode = 'split' | '2d' | '3d';
+export type { ViewMode } from './displayPreferences';
 /** board — «Вид с борта»: камера на спутнике смотрит вниз, на подспутниковую точку. */
 export type CameraMode = 'free' | 'follow' | 'earth' | 'board';
 export type Quality = 'standard' | 'ultra';
@@ -120,6 +121,8 @@ interface AppState {
   flightEnd: number | null;
 
   view: ViewMode;
+  startupView: ViewMode;
+  displayZone: DisplayZone;
   camera: CameraMode;
   quality: Quality;
   layers: Layers;
@@ -152,6 +155,9 @@ interface AppState {
   setSpeed: (s: number) => void;
   resetToNow: () => void;
   setView: (v: ViewMode) => void;
+  setStartupView: (v: ViewMode) => void;
+  setDisplayZone: (zone: DisplayZone) => void;
+  resetDisplayPreferences: () => void;
   setCamera: (c: CameraMode) => void;
   setQuality: (q: Quality) => void;
   toggleLayer: (k: keyof Layers) => void;
@@ -196,7 +202,29 @@ function clockForRecord(prev: SatelliteRecord | null, next: SatelliteRecord) {
 const selectedWindow = ({ record }: Pick<AppState, 'record'>) => archiveWindow(record?.elements.body, record?.elements.noradId);
 const selectedFlight = ({ record }: Pick<AppState, 'record'>) => historicFlight(record?.elements.noradId ?? 0);
 
+const defaultDisplay = {
+  startupView: '2d',
+  displayZone: 'MSK',
+  camera: 'free',
+  quality: 'standard',
+  layers: {
+    imagery: true,
+    night: true,
+    borders: true,
+    grid: true,
+    cities: true,
+    helpers: false,
+    clouds: true,
+    venusClouds: false,
+    regions: true,
+  },
+  revsBack: 1,
+  revsForward: 2,
+} satisfies Pick<AppState, 'startupView' | 'displayZone' | 'camera' | 'quality' | 'layers' | 'revsBack' | 'revsForward'>;
+
 const preferences = (s: AppState) => ({
+  startupView: s.startupView,
+  displayZone: s.displayZone,
   camera: s.camera === 'board' ? 'free' as const : s.camera,
   quality: s.quality,
   layers: s.layers,
@@ -272,22 +300,8 @@ export const useAppStore = create<AppState>()(
   anchorReal: performance.now(),
   flightEnd: null,
 
-  view: '2d',
-  camera: 'free',
-  quality: 'standard',
-  layers: {
-    imagery: true,
-    night: true,
-    borders: true,
-    grid: true,
-    cities: true,
-    helpers: false,
-    clouds: true,
-    venusClouds: false,
-    regions: true,
-  },
-  revsBack: 1,
-  revsForward: 2,
+  view: defaultDisplay.startupView,
+  ...defaultDisplay,
   customSats: [],
   tuneBase: null,
 
@@ -404,6 +418,9 @@ export const useAppStore = create<AppState>()(
   },
 
   setView: (v) => set({ view: v }),
+  setStartupView: (v) => set({ startupView: v }),
+  setDisplayZone: (zone) => set({ displayZone: zone }),
+  resetDisplayPreferences: () => set(defaultDisplay),
   setCamera: (c) => set({ camera: c }),
   setQuality: (q) => set({ quality: q }),
   toggleLayer: (k) => {
@@ -469,6 +486,8 @@ export const useAppStore = create<AppState>()(
           typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : fallback;
         return {
           ...current,
+          startupView: isViewMode(p.startupView) ? p.startupView : current.startupView,
+          displayZone: DISPLAY_ZONES.find((zone) => zone === p.displayZone) ?? current.displayZone,
           camera: p.camera === 'free' || p.camera === 'follow' || p.camera === 'earth' ? p.camera : current.camera,
           quality: p.quality === 'ultra' ? 'ultra' : current.quality,
           layers,

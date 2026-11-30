@@ -2,6 +2,8 @@
  * Форматирование чисел и времени для интерфейса (русская локаль:
  * десятичная запятая, неразрывный пробел между разрядами, «−» вместо дефиса).
  */
+import type { DisplayZone } from '../state/displayPreferences';
+
 const nf = (digits: number) =>
   new Intl.NumberFormat('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
@@ -50,12 +52,11 @@ export function fmtLon(deg: number, digits = 3): string {
   return `${fmt(Math.abs(deg), digits)}° ${deg >= 0 ? 'в. д.' : 'з. д.'}`;
 }
 
-/** Часовые пояса интерфейса: всемирное время и московское. */
-export type Zone = 'UTC' | 'MSK';
-const TZ: Record<Zone, string> = { UTC: 'UTC', MSK: 'Europe/Moscow' };
+const TZ: Record<DisplayZone, string | undefined> = { UTC: 'UTC', MSK: 'Europe/Moscow', local: undefined };
+export const ZONE_LABELS: Record<DisplayZone, string> = { UTC: 'UTC', MSK: 'МСК', local: 'местн.' };
 
 const dtCache = new Map<string, Intl.DateTimeFormat>();
-function dtf(zone: Zone, withDate: boolean, withSeconds: boolean): Intl.DateTimeFormat {
+function dtf(zone: DisplayZone, withDate: boolean, withSeconds: boolean): Intl.DateTimeFormat {
   const key = `${zone}|${withDate}|${withSeconds}`;
   let f = dtCache.get(key);
   if (!f) {
@@ -72,13 +73,13 @@ function dtf(zone: Zone, withDate: boolean, withSeconds: boolean): Intl.DateTime
   return f;
 }
 
-/** «22.10.2026 14:05:09» во всемирном (UTC) или московском времени. */
-export function fmtDateTime(ms: number, zone: Zone = 'UTC', withSeconds = true): string {
+/** «22.10.2026 14:05:09» в выбранном часовом поясе. */
+export function fmtDateTime(ms: number, zone: DisplayZone = 'UTC', withSeconds = true): string {
   return dtf(zone, true, withSeconds).format(ms).replace(',', '');
 }
 
 /** «14:05:09». */
-export function fmtTime(ms: number, zone: Zone = 'UTC'): string {
+export function fmtTime(ms: number, zone: DisplayZone = 'UTC'): string {
   return dtf(zone, false, true).format(ms);
 }
 

@@ -406,16 +406,12 @@
   }
 }
 
-.smallZone {
-  display: none;
+.clockZone {
+  color: var(--text-2);
+  font-size: var(--fs-micro);
 }
 
 @media (max-width: 480px) {
-  .smallZone {
-    display: inline;
-    color: var(--text-2);
-    font-size: var(--fs-micro);
-  }
   .nowLabel {
     display: none;
   }

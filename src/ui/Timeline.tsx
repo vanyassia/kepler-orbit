@@ -6,7 +6,7 @@ import { archiveWindow } from '../data/orbiters';
 import { ascendingNodeTimes } from '../physics/propagate';
 import { SPEEDS, useAppStore } from '../state/store';
 import styles from './Timeline.module.css';
-import { fmtDateTime, fmtOffset, fmtTime } from './format';
+import { fmtDateTime, fmtOffset, fmtTime, ZONE_LABELS } from './format';
 import { rovingKeyDown, rovingTabIndex } from './roving';
 
 const HALF_WINDOW_MS = 24 * 3_600_000;
@@ -18,6 +18,9 @@ export function Timeline() {
   const playing = useAppStore((s) => s.playing);
   const speed = useAppStore((s) => s.speed);
   const orbit = useAppStore((s) => s.orbit);
+  const zone = useAppStore((s) => s.displayZone);
+  const referenceZone = zone === 'UTC' ? 'MSK' : 'UTC';
+  const clock = fmtDateTime(t, zone);
   const { setPlaying, setSpeed, setSimTime, resetToNow } = useAppStore.getState();
 
   // Окно шкалы — 48 ч; если время симуляции вышло за край, окно перецентрируется
@@ -105,24 +108,26 @@ export function Timeline() {
             value={sliderValue}
             onChange={(e) => setSimTime(Math.min(end, start + Number(e.target.value) * sliderStep))}
             aria-label="Время симуляции"
-            aria-valuetext={fmtDateTime(t, 'MSK') + ' МСК'}
+            aria-valuetext={`${clock} ${zone === 'local' ? 'местное время' : ZONE_LABELS[zone]}`}
             onPointerDown={() => setDragging(true)}
           />
           <span className={styles.thumb} data-active={dragging || undefined} aria-hidden="true" />
         </div>
         <div className={styles.scale}>
-          <span className="num">{fmtDateTime(start, 'MSK', false)}</span>
+          <span className="num">{fmtDateTime(start, zone, false)}</span>
           <span className={styles.legend}>
             <i className={styles.legendNode} /> начало витка
           </span>
-          <span className="num">{fmtDateTime(start + span, 'MSK', false)}</span>
+          <span className="num">{fmtDateTime(start + span, zone, false)}</span>
         </div>
       </div>
 
       <div className={styles.readout}>
-        <div className={styles.time}>{fmtDateTime(t, 'MSK')} <span className={styles.smallZone}>МСК</span></div>
+        <div className={styles.time}>
+          {clock} <span className={styles.clockZone} title={zone === 'local' ? 'Местное время' : undefined}>{ZONE_LABELS[zone]}</span>
+        </div>
         <div className={styles.sub}>
-          МСК, <span className="num">UTC {fmtTime(t)}</span>
+          <span className="num">{ZONE_LABELS[referenceZone]} {fmtTime(t, referenceZone)}</span>
           {!historical && !flight && !live && Math.abs(offsetH) >= 0.01 && (
             <span className={styles.offset}>
               {' '}
