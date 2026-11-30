@@ -16,29 +16,30 @@ export interface Orbiter {
   title: string;
   note: string;
   detail?: string;
-  ended?: boolean;
+  missionStatus?: 'active' | 'partial' | 'ended';
 }
 
 export const ORBITERS: Orbiter[] = [
   // Луна вокруг Земли; в списке Земли она стоит в popular.ts (MOON_NAIF_ID)
   { naifId: 301, body: 'earth', title: 'Луна', note: 'Естественный спутник Земли, T ≈ 27,3 сут' },
-  { naifId: -85, body: 'moon', title: 'LRO', note: 'Картографирование Луны, полярная орбита' },
-  { naifId: -152, body: 'moon', title: 'Чандраян-2', note: 'Индийский орбитальный модуль' },
-  { naifId: -155, body: 'moon', title: 'Danuri', note: 'Корейский лунный орбитер' },
-  { naifId: -192, body: 'moon', title: 'ARTEMIS-P1', note: 'Бывший THEMIS-B, вытянутая орбита' },
-  { naifId: -193, body: 'moon', title: 'ARTEMIS-P2', note: 'Бывший THEMIS-C, вытянутая орбита' },
-  { naifId: -86, body: 'moon', title: 'Чандраян-1', note: 'Индийский орбитер, данные до октября 2022', ended: true },
-  { naifId: -74, body: 'mars', title: 'MRO', note: 'Съёмка высокого разрешения, ~280 км' },
-  { naifId: -143, body: 'mars', title: 'TGO', note: 'ExoMars (ЕКА и Роскосмос)' },
-  { naifId: -53, body: 'mars', title: 'Mars Odyssey', note: 'Солнечно-синхронная орбита' },
-  { naifId: -41, body: 'mars', title: 'Mars Express', note: 'Вытянутая орбита, e ≈ 0,57' },
-  { naifId: -62, body: 'mars', title: 'Hope', note: 'Высокая орбита, до 43 000 км' },
-  { naifId: -202, body: 'mars', title: 'MAVEN', note: 'Изучение атмосферы, данные до марта 2026', ended: true },
-  { naifId: -3, body: 'mars', title: 'Mangalyaan', note: 'Индийский орбитер, данные до ноября 2022', ended: true },
+  { naifId: -85, body: 'moon', title: 'LRO', note: 'Картографирование Луны, полярная орбита', missionStatus: 'active' },
+  { naifId: -152, body: 'moon', title: 'Чандраян-2', note: 'Индийский орбитальный модуль', missionStatus: 'active' },
+  { naifId: -155, body: 'moon', title: 'Danuri', note: 'Корейский лунный орбитер', missionStatus: 'active' },
+  { naifId: -192, body: 'moon', title: 'ARTEMIS-P1', note: 'Бывший THEMIS-B, вытянутая орбита', missionStatus: 'active' },
+  { naifId: -193, body: 'moon', title: 'ARTEMIS-P2', note: 'Бывший THEMIS-C, вытянутая орбита', missionStatus: 'active' },
+  { naifId: -86, body: 'moon', title: 'Чандраян-1', note: 'Индийский орбитер, данные до октября 2022', missionStatus: 'ended' },
+  { naifId: -74, body: 'mars', title: 'MRO', note: 'Съёмка высокого разрешения, ~280 км', missionStatus: 'active' },
+  { naifId: -143, body: 'mars', title: 'TGO', note: 'ExoMars (ЕКА и Роскосмос)', missionStatus: 'active' },
+  // NASA 19.11.2026: аппарат на связи, научные приборы временно отключены.
+  { naifId: -53, body: 'mars', title: 'Mars Odyssey', note: 'Солнечно-синхронная орбита', missionStatus: 'partial' },
+  { naifId: -41, body: 'mars', title: 'Mars Express', note: 'Вытянутая орбита, e ≈ 0,57', missionStatus: 'active' },
+  { naifId: -62, body: 'mars', title: 'Hope', note: 'Высокая орбита, до 43 000 км', missionStatus: 'active' },
+  { naifId: -202, body: 'mars', title: 'MAVEN', note: 'Изучение атмосферы, данные до марта 2026', missionStatus: 'ended' },
+  { naifId: -3, body: 'mars', title: 'Mangalyaan', note: 'Индийский орбитер, данные до ноября 2022', missionStatus: 'ended' },
   { naifId: 401, body: 'mars', title: 'Фобос', note: 'Естественный спутник, T ≈ 7,7 ч' },
   { naifId: 402, body: 'mars', title: 'Деймос', note: 'Естественный спутник, T ≈ 30,3 ч' },
-  { naifId: -248, body: 'venus', title: 'Venus Express', note: 'Полярная орбита ЕКА, данные до декабря 2014', ended: true },
-  { naifId: -5, body: 'venus', title: 'Акацуки', note: 'Японский орбитер, обратная орбита, данные до июля 2025', ended: true },
+  { naifId: -248, body: 'venus', title: 'Venus Express', note: 'Полярная орбита ЕКА, данные до декабря 2014', missionStatus: 'ended' },
+  { naifId: -5, body: 'venus', title: 'Акацуки', note: 'Японский орбитер, обратная орбита, данные до июля 2025', missionStatus: 'ended' },
   { naifId: 602, body: 'saturn', title: 'Энцелад', note: 'Ледяной спутник, период ≈ 33 ч' },
   { naifId: 606, body: 'saturn', title: 'Титан', note: 'Крупнейший спутник Сатурна, период ≈ 16 суток' },
   { naifId: -82, body: 'saturn', title: 'Кассини', note: 'Последний полный виток, 5–12 сентября 2017 года' },
@@ -46,6 +47,7 @@ export const ORBITERS: Orbiter[] = [
   {
     naifId: -121, body: 'mercury', title: 'BepiColombo',
     note: 'БепиКоломбо, миссия ESA и JAXA',
+    missionStatus: 'active',
     detail: 'Элементы орбиты берутся из траектории ESA в JPL Horizons. Траектория может включать прогноз.',
   },
   // Исторические орбиты; у Земли (Восток-1, Спутник-1) они стоят в списке popular.ts

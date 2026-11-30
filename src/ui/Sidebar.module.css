@@ -50,6 +50,42 @@
   font-size: var(--fs-caption);
 }
 
+.satStatus {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0 0;
+  color: var(--text-1);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-ui);
+}
+
+.satStatusDot {
+  flex: 0 0 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  transform: translateY(-1px);
+}
+
+.satStatus[data-status='active'] {
+  color: var(--ok);
+}
+
+.satStatus[data-status='partial'] .satStatusDot,
+.satStatus[data-status='standby'] .satStatusDot,
+.satStatus[data-status='historic'] .satStatusDot {
+  color: var(--warn);
+}
+
+.satStatus[data-status='inactive'],
+.satStatus[data-status='deorbited'],
+.satStatus[data-status='ended'],
+.satStatus[data-status='unknown'],
+.satStatus[data-status='loading'] {
+  color: var(--text-2);
+}
+
 .ids {
   display: grid;
   grid-template-columns: auto 1fr;

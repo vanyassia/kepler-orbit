@@ -1,10 +1,12 @@
 import { Download, History, Plus, Presentation, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { SatelliteRecord } from '../data/celestrak';
 import { customToRecord } from '../data/custom';
 import { historicById } from '../data/historicOrbiters';
 import { archiveWindow, ORBITERS } from '../data/orbiters';
 import { photoFor } from '../data/photos';
 import { POPULAR_GROUPS, POPULAR_SATELLITES } from '../data/popular';
+import { catalogSatelliteStatus, loadSatelliteStatuses, localSatelliteStatus, type SatelliteStatus, type SatelliteStatusCatalog } from '../data/satelliteStatus';
 import { BODIES } from '../physics/bodies';
 import { useThrottledSimTime } from '../hooks/useSimClock';
 import { RAD } from '../physics/constants';
@@ -149,6 +151,7 @@ function SatelliteCard() {
               {subtitle}
             </div>
           )}
+          <SatelliteStatusLine record={record} />
         </div>
         {photo && <PhotoThumb photo={photo} title={title} />}
       </div>
@@ -199,6 +202,46 @@ function SatelliteCard() {
         </p>
       )}
     </section>
+  );
+}
+
+const STATUS_LABEL: Record<SatelliteStatus | 'loading', string> = {
+  active: 'Активен',
+  partial: 'Работает частично',
+  standby: 'В резерве',
+  inactive: 'Неактивен',
+  deorbited: 'Сошёл с орбиты',
+  ended: 'Миссия завершена',
+  historic: 'Исторический аппарат',
+  natural: 'Естественный спутник',
+  custom: 'Своя орбита',
+  unknown: 'Статус неизвестен',
+  loading: 'Статус уточняется…',
+};
+
+function SatelliteStatusLine({ record }: { record: SatelliteRecord }) {
+  const localStatus = localSatelliteStatus(record);
+  const catalogId = localStatus === null ? record.elements.noradId : null;
+  const [catalog, setCatalog] = useState<SatelliteStatusCatalog | null>();
+
+  useEffect(() => {
+    if (catalogId === null) return;
+    let current = true;
+    void loadSatelliteStatuses().then(
+      (items) => { if (current) setCatalog(items); },
+      () => { if (current) setCatalog(null); },
+    );
+    return () => { current = false; };
+  }, [catalogId]);
+
+  const status = localStatus ??
+    (catalog === undefined ? 'loading' : catalogSatelliteStatus(record.elements.noradId, catalog ?? {}));
+
+  return (
+    <p className={styles.satStatus} data-status={status} aria-live="polite">
+      <span className={styles.satStatusDot} aria-hidden="true" />
+      <span>{STATUS_LABEL[status]}</span>
+    </p>
   );
 }
 

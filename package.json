@@ -14,6 +14,7 @@
     "fetch:textures": "node scripts/fetch-textures.mjs",
     "fetch:photos": "node scripts/fetch-photos.mjs",
     "update:fallback": "node scripts/update-fallback.mjs",
+    "update:statuses": "node scripts/update-statuses.mjs",
     "deploy": "sh scripts/deploy.sh",
     "update:orbiters": "node scripts/update-orbiters.mjs",
     "update:regions": "node scripts/update-regions.mjs"

@@ -34,6 +34,7 @@ jobs:
         run: |
           npm run update:fallback
           npm run update:orbiters
+          npm run update:statuses || echo "::warning::Каталог статусов CelesTrak не обновился, оставлен прежний снимок"
 
       - name: Проверка модели на свежих данных
         run: npm test

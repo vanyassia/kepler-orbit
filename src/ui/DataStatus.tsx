@@ -33,7 +33,7 @@ export function DataStatus() {
   const archive = archiveWindow(record.elements.body, record.elements.noradId);
   const historic = record.source === 'historic' || !!archive;
   const ended = record.source === 'horizons'
-    && ORBITERS.some((o) => o.body === record.elements.body && o.naifId === record.elements.noradId && o.ended);
+    && ORBITERS.some((o) => o.body === record.elements.body && o.naifId === record.elements.noradId && o.missionStatus === 'ended');
   const stale = !historic && !ended && record.source !== 'custom' && Math.abs(epochAgeDays) > 3;
   const detail = archive ? `архив, ${archive.label}` : ended ? 'завершённая миссия' :
     record.source === 'manual' || record.source === 'custom' || historic
