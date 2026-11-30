@@ -12,7 +12,7 @@
 }
 
 /* Широкая область — виды рядом */
-@container workarea (min-aspect-ratio: 21 / 10) {
+@container workarea (min-aspect-ratio: 21 / 10) and (min-width: 600px) {
   .workspace[data-view='split'] {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
@@ -34,7 +34,7 @@
   border-top: 1px solid var(--line);
 }
 
-@container workarea (min-aspect-ratio: 21 / 10) {
+@container workarea (min-aspect-ratio: 21 / 10) and (min-width: 600px) {
   .workspace[data-view='split'] .pane + .pane {
     border-top: 0;
     border-left: 1px solid var(--line);
@@ -76,6 +76,20 @@
 .tab[aria-selected='true'] {
   background: var(--bg-3);
   color: var(--text-0);
+}
+
+/* При двух колонках переключатель стоит над картой, за пределами панели камеры. */
+@container workarea (min-aspect-ratio: 21 / 10) and (min-width: 600px) {
+  .workspace[data-view='split'] .switcher {
+    left: calc(50% + var(--sp-3));
+    transform: none;
+  }
+}
+
+@container workarea (min-aspect-ratio: 21 / 10) and (600px <= width <= 1050px) {
+  .workspace[data-view='split'] .tab span {
+    display: none;
+  }
 }
 
 /* Переключатель поверхности и облаков Венеры — в том же стиле, что и переключатель видов */

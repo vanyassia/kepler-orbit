@@ -318,6 +318,9 @@ test('R01. Оба вида перестраиваются по пропорци�
     return a && b && Math.abs(a.y - b.y) < 1 && a.x > b.x;
   };
   await expect.poll(sideBySide).toBe(true);
+  const camera = page.getByRole('radiogroup', { name: 'Камера', exact: true });
+  await expect(camera).toBeVisible();
+  for (const mode of await camera.getByRole('radio').all()) await mode.click({ trial: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect.poll(sideBySide).toBe(false);
   await expect.poll(async () => {
