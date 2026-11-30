@@ -9,17 +9,27 @@ import { useAppStore } from '../state/store';
 export function useSimClock(): void {
   useEffect(() => {
     let raf = 0;
-    const tick = (now: number) => {
-      useAppStore.getState().tick(now);
-      raf = requestAnimationFrame(tick);
+    const update = () => {
+      if (document.hidden || !useAppStore.getState().playing) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      } else if (!raf) {
+        raf = requestAnimationFrame((now) => {
+          raf = 0;
+          useAppStore.getState().tick(now);
+          update();
+        });
+      }
     };
-    raf = requestAnimationFrame(tick);
-    // Вкладка снова видна — сразу догоняем время
-    const onVisible = () => useAppStore.getState().tick(performance.now());
-    document.addEventListener('visibilitychange', onVisible);
+    const unsubscribe = useAppStore.subscribe((s, prev) => {
+      if (s.playing !== prev.playing) update();
+    });
+    update();
+    document.addEventListener('visibilitychange', update);
     return () => {
+      unsubscribe();
       cancelAnimationFrame(raf);
-      document.removeEventListener('visibilitychange', onVisible);
+      document.removeEventListener('visibilitychange', update);
     };
   }, []);
 }

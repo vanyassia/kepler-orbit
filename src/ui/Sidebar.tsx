@@ -116,20 +116,13 @@ export function Sidebar() {
 function SatelliteCard() {
   const record = useAppStore((s) => s.record);
   const setExportOpen = useAppStore((s) => s.setExportOpen);
-  const error = useAppStore((s) => s.error);
   const loading = useAppStore((s) => s.loading);
   const tuned = useAppStore((s) => s.tuneBase !== null);
 
   if (!record) {
     return (
       <section className={styles.card}>
-        {error ? (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
-        ) : (
-          <p className={styles.muted}>{loading ? 'Загрузка элементов орбиты…' : 'Выберите спутник'}</p>
-        )}
+        <p className={styles.muted}>{loading ? 'Загрузка элементов орбиты…' : 'Выберите спутник'}</p>
       </section>
     );
   }
@@ -196,11 +189,6 @@ function SatelliteCard() {
       {record.source === 'historic' && <p className={styles.satNote}>{historicById(el.noradId)?.detail}</p>}
       {archive && <p className={styles.satNote}>{archive.note}</p>}
       {orbiterDetail && <p className={styles.satNote}>{orbiterDetail}</p>}
-      {error && (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      )}
     </section>
   );
 }

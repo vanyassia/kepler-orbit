@@ -11,11 +11,12 @@ import { shallow } from 'zustand/shallow';
 import type { SatelliteRecord } from '../data/celestrak';
 import { loadByNorad } from '../data/celestrak';
 import type { CustomSatellite } from '../data/custom';
-import { CUSTOM_ID_BASE, customToRecord, isCustomId, isStoredCustom } from '../data/custom';
+import { customToRecord, isCustomId, isLegacyCustomId, isStoredCustom, newCustomId } from '../data/custom';
 import type { TunePatch } from '../data/orbitTune';
 import { shapeOf, tuneElements } from '../data/orbitTune';
 import { historicFlight } from '../data/historicOrbiters';
-import { archiveWindow, DEFAULT_SATELLITE, isOrbiterId, legacyBodyFor, loadOrbiter } from '../data/orbiters';
+import { archiveWindow, DEFAULT_SATELLITE, isOrbiterId, legacyBodyFor, loadOrbiter, ORBITERS } from '../data/orbiters';
+import { POPULAR_SATELLITES } from '../data/popular';
 import type { BodyId } from '../physics/bodies';
 import type { PreparedOrbit } from '../physics/propagate';
 import { prepareOrbit } from '../physics/propagate';
@@ -80,6 +81,7 @@ interface AppState {
   orbit: PreparedOrbit | null;
   loading: boolean;
   error: string | null;
+  pendingName: string | null;
   /** Номер NORAD, загрузка которого идёт сейчас (для подсветки кнопки). */
   pendingNorad: number | null;
   /** Последний запрошенный номер NORAD (для повтора и восстановления при следующем запуске). */
@@ -108,6 +110,9 @@ interface AppState {
   simTime: number;
   playing: boolean;
   speed: number;
+  recordingClock: { speed: number; playing: boolean } | null;
+  startRecordingClock: (speed: number) => void;
+  endRecordingClock: () => void;
   /**
    * Опорная точка часов: t_sim = anchorSim + (t_реальное − anchorReal)·скорость.
    * Время не «отстаёт», даже если кадры пропускаются (свёрнутая вкладка, тяжёлая сцена).
@@ -185,6 +190,15 @@ export function clockOnSelect(prevId: number | null | undefined, nextId: number,
   return { flightEnd: null };
 }
 
+function restoredClock(state: AppState) {
+  return state.recordingClock && {
+    ...state.recordingClock,
+    recordingClock: null,
+    anchorSim: state.simTime,
+    anchorReal: performance.now(),
+  };
+}
+
 function clockForRecord(prev: SatelliteRecord | null, next: SatelliteRecord) {
   const realNow = performance.now();
   const { body, noradId, epochMs } = next.elements;
@@ -201,6 +215,11 @@ function clockForRecord(prev: SatelliteRecord | null, next: SatelliteRecord) {
 
 const selectedWindow = ({ record }: Pick<AppState, 'record'>) => archiveWindow(record?.elements.body, record?.elements.noradId);
 const selectedFlight = ({ record }: Pick<AppState, 'record'>) => historicFlight(record?.elements.noradId ?? 0);
+
+function timeOnPlay(state: AppState, playing: boolean): number {
+  const archive = selectedWindow(state);
+  return playing && !state.playing && archive && state.simTime >= archive.endMs ? archive.startMs : state.simTime;
+}
 
 const defaultDisplay = {
   startupView: '2d',
@@ -275,6 +294,7 @@ export const useAppStore = create<AppState>()(
   loading: false,
   error: null,
   pendingNorad: null,
+  pendingName: null,
   lastNorad: null,
   lastBody: 'earth',
   sidebarOpen: false,
@@ -296,6 +316,16 @@ export const useAppStore = create<AppState>()(
   simTime: Date.now(),
   playing: true,
   speed: 1,
+  recordingClock: null,
+  startRecordingClock: (speed) => {
+    const state = get();
+    const simTime = timeOnPlay(state, true);
+    set({ recordingClock: { speed: state.speed, playing: state.playing }, speed, playing: true, simTime, anchorSim: simTime, anchorReal: performance.now() });
+  },
+  endRecordingClock: () => {
+    const clock = restoredClock(get());
+    if (clock) set(clock);
+  },
   anchorSim: Date.now(),
   anchorReal: performance.now(),
   flightEnd: null,
@@ -306,7 +336,8 @@ export const useAppStore = create<AppState>()(
   tuneBase: null,
 
   addCustom: (c) => {
-    const id = Math.max(CUSTOM_ID_BASE, ...get().customSats.map((x) => x.id)) + 1;
+    let id = newCustomId();
+    while (get().customSats.some((x) => x.id === id)) id = newCustomId();
     const sat: CustomSatellite = { ...c, id, epochMs: Date.now() };
     set({ customSats: [...get().customSats, sat] });
     get().setRecord(customToRecord(sat));
@@ -319,32 +350,51 @@ export const useAppStore = create<AppState>()(
   },
 
   loadNorad: async (id, body = legacyBodyFor(id)) => {
-    if (isCustomId(id)) {
-      const c = get().customSats.find((x) => x.id === id);
-      if (c) return get().setRecord(customToRecord(c));
-      id = DEFAULT_SATELLITE[body]; // спутник удалён или открыта чужая ссылка
-    }
     const seq = ++loadSeq;
-    set({ loading: true, error: null, pendingNorad: id, lastNorad: id, lastBody: body, ...(!get().record && { body }) });
+    if (isCustomId(id)) {
+      const c = get().customSats.find((x) => x.id === id && x.body === body);
+      if (c) return get().setRecord(customToRecord(c));
+      set({ loading: false, pendingNorad: null, pendingName: 'Своя орбита', lastNorad: id, lastBody: body,
+        ...(!get().record && { body }), error: 'Эта орбита сохранена в другом браузере, удалена или создана со старым адресом. Откройте сохранённую орбиту в панели «Параметры спутника».' });
+      return;
+    }
+    const name = ORBITERS.find((o) => o.body === body && o.naifId === id)?.title
+      ?? (body === 'earth' ? POPULAR_SATELLITES.find((o) => o.noradId === id)?.title : undefined)
+      ?? `Спутник ${id}`;
+    set({ loading: true, error: null, pendingNorad: id, pendingName: name, lastNorad: id, lastBody: body, ...(!get().record && { body }) });
+    let selected: SatelliteRecord | undefined;
+    const show = (rec: SatelliteRecord) => {
+      if (seq !== loadSeq || rec === selected) return;
+      const orbit = prepareOrbit(rec.elements);
+      if (selected) {
+        if (get().record !== selected) return;
+        set({ record: rec, orbit });
+      } else {
+        const state = get();
+        const clock = clockForRecord(state.record, rec);
+        set({ ...restoredClock(state), ...clock, record: rec, body: rec.elements.body ?? 'earth', orbit, loading: false, pendingNorad: null, tuneBase: null });
+      }
+      selected = rec;
+    };
     try {
       const orbiter = isOrbiterId(body, id);
       if (!orbiter && (body !== 'earth' || id < 0)) {
         throw new Error(`Спутник ${id} не найден в каталоге выбранного тела`);
       }
-      const rec = orbiter ? await loadOrbiter(body, id) : await loadByNorad(id);
-      if (seq !== loadSeq) return; // пользователь уже выбрал другой спутник
-      const clock = clockForRecord(get().record, rec);
-      set({ record: rec, body: rec.elements.body ?? 'earth', orbit: prepareOrbit(rec.elements), loading: false, pendingNorad: null, tuneBase: null, ...clock });
+      show(orbiter ? await loadOrbiter(body, id) : await loadByNorad(id, {}, show));
     } catch (e) {
-      if (seq !== loadSeq) return;
-      set({ loading: false, pendingNorad: null, error: e instanceof Error ? e.message : String(e) });
+      if (seq !== loadSeq || selected) return;
+      const message = e instanceof TypeError ? 'Источник элементов недоступен. Проверьте подключение к интернету.' :
+        e instanceof Error ? e.message : 'Не удалось получить элементы орбиты.';
+      set({ loading: false, pendingNorad: null, error: message });
     }
   },
   setRecord: (rec) => {
     loadSeq++;
-    const clock = clockForRecord(get().record, rec);
+    const state = get();
+    const clock = clockForRecord(state.record, rec);
     const body = rec.elements.body ?? 'earth';
-    set({ ...clock, record: rec, body, orbit: prepareOrbit(rec.elements), loading: false, error: null, pendingNorad: null, lastNorad: rec.elements.noradId, lastBody: body, tuneBase: null });
+    set({ ...restoredClock(state), ...clock, record: rec, body, orbit: prepareOrbit(rec.elements), loading: false, error: null, pendingNorad: null, pendingName: null, lastNorad: rec.elements.noradId, lastBody: body, tuneBase: null });
   },
   tuneOrbit: (patch) => {
     const s = get();
@@ -366,7 +416,7 @@ export const useAppStore = create<AppState>()(
     const hPeri = Math.max(1, sh.hPeri);
     const next = { ...custom, hPeri, hApo: Math.max(hPeri, Math.min(1_000_000, sh.hApo)), inclinationDeg: elements.inclinationDeg, repeat };
     const customSats = s.customSats.map((x) => (x.id === id ? next : x));
-    set({ record, orbit: prepareOrbit(elements), tuneBase, customSats });
+    set({ ...restoredClock(s), record, orbit: prepareOrbit(elements), tuneBase, customSats, loading: false, pendingNorad: null, pendingName: null, error: null });
   },
   resetTune: () => {
     const { tuneBase, customSats } = get();
@@ -401,8 +451,7 @@ export const useAppStore = create<AppState>()(
     set({ simTime: t });
   },
   setPlaying: (p) => set((s) => {
-    const archive = selectedWindow(s);
-    const time = p && !s.playing && archive && s.simTime >= archive.endMs ? archive.startMs : s.simTime;
+    const time = timeOnPlay(s, p);
     return { playing: p, simTime: time, anchorSim: time, anchorReal: performance.now() };
   }),
   setSpeed: (v) => set((s) => ({ speed: v, anchorSim: s.simTime, anchorReal: performance.now() })),
@@ -446,7 +495,7 @@ export const useAppStore = create<AppState>()(
     const clock = selectedWindow(current) || (prevId !== undefined && historicFlight(prevId))
       ? { simTime: now, anchorSim: now, anchorReal: performance.now(), speed: 1, playing: true, flightEnd: null }
       : {};
-    set({ ...clock, body, record: null, orbit: null, ...(body === 'saturn' && { view: '3d' as const, camera: 'free' as const }) });
+    set({ ...restoredClock(current), ...clock, body, record: null, orbit: null, ...(body === 'saturn' && { view: '3d' as const, camera: 'free' as const }) });
     void get().loadNorad(DEFAULT_SATELLITE[body], body);
   },
   stepTime: (deltaMs) => {
@@ -474,7 +523,9 @@ export const useAppStore = create<AppState>()(
         for (const k of Object.keys(layers) as (keyof Layers)[]) if (k !== 'night' && typeof saved[k] === 'boolean') layers[k] = saved[k];
         // Место пролётов не восстанавливается (его сохраняла прошлая версия): при запуске — только трассы
         // Свои спутники — только целые записи (испорченная запись в хранилище не должна ронять панель)
-        const customSats = Array.isArray(p.customSats) ? p.customSats.filter(isStoredCustom) : [];
+        const customSats = Array.isArray(p.customSats)
+          ? p.customSats.filter(isStoredCustom).map((sat) => isLegacyCustomId(sat.id) ? { ...sat, id: newCustomId() } : sat)
+          : [];
         const passRadius = Object.fromEntries(
           Object.entries(PASS_RADIUS_OPTIONS)
             .flatMap(([body, options]) => {

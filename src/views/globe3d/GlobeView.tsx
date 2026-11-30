@@ -43,7 +43,7 @@ export default function GlobeView() {
   const three = useRef<RootState | null>(null);
   useEffect(
     () =>
-      registerSnapshot('globe', {
+      ready ? registerSnapshot('globe', {
         canvas: () => {
           const st = three.current;
           if (!st || useAppStore.getState().view === '2d') return null;
@@ -70,8 +70,8 @@ export default function GlobeView() {
           ctx.restore();
         },
         background: '#04060a',
-      }),
-    [],
+      }) : undefined,
+    [ready],
   );
 
   return (

@@ -33,10 +33,18 @@ export interface CustomSatellite {
   repeat?: RepeatCycle;
 }
 
-/** Номера своих спутников: 9 000 001, 9 000 002… — выше любого номера NORAD. */
+/** Нижняя граница старых номеров, выдававшихся по порядку в каждом браузере. */
 export const CUSTOM_ID_BASE = 9_000_000;
 
 export const isCustomId = (id: number) => id > CUSTOM_ID_BASE;
+
+const UNIQUE_ID_BASE = 2 ** 52;
+export const isLegacyCustomId = (id: number) => isCustomId(id) && id < UNIQUE_ID_BASE;
+
+export function newCustomId(): number {
+  const [high, low] = crypto.getRandomValues(new Uint32Array(2));
+  return UNIQUE_ID_BASE + (high & 0xfffff) * 2 ** 32 + low;
+}
 
 /** Запись своего спутника из хранилища браузера цела: номер, тело и все числа на месте. */
 export function isStoredCustom(x: unknown): x is CustomSatellite {
@@ -46,9 +54,10 @@ export function isStoredCustom(x: unknown): x is CustomSatellite {
   return (
     typeof c.name === 'string' &&
     isBodyId(c.body) &&
+    Math.abs(c.epochMs as number) <= 8.64e15 &&
     nums.every((k) => typeof c[k] === 'number' && Number.isFinite(c[k])) &&
     isCustomId(c.id as number) &&
-    Number.isInteger(c.id) &&
+    Number.isSafeInteger(c.id) &&
     Object.keys(validateCustom(c as unknown as CustomSatellite)).length === 0 &&
     (c.repeat === undefined || isRepeat(c.repeat))
   );

@@ -124,3 +124,21 @@
   min-width: 1ch;
   text-align: center;
 }
+
+@container kepler-map (max-height: 540px) {
+  .panel {
+    max-height: max(86px, calc(100cqh - 52px));
+    overflow-y: auto;
+  }
+}
+
+@container kepler-map (max-width: 420px) {
+  .root {
+    position: static;
+  }
+
+  .panel {
+    top: 38px;
+    width: min(250px, calc(100cqw - 24px));
+  }
+}

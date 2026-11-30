@@ -76,9 +76,8 @@ export function startRecording(o: RecordOptions): string | null {
   }
 
   const app = useAppStore.getState();
-  const before = { record: app.record, speed: app.speed, playing: app.playing, time: app.simTime };
-  app.setSpeed(o.speed);
-  app.setPlaying(true);
+  const time = app.simTime;
+  app.startRecordingClock(o.speed);
 
   const chunks: Blob[] = [];
   let failed = false;
@@ -116,11 +115,7 @@ export function startRecording(o: RecordOptions): string | null {
     cancelAnimationFrame(raf);
     clearTimeout(deadline);
     unsubscribe();
-    const s = useAppStore.getState();
-    if (s.record === before.record) {
-      s.setSpeed(before.speed);
-      s.setPlaying(before.playing);
-    }
+    useAppStore.getState().endRecordingClock();
   }
 
   function finish() {
@@ -160,9 +155,8 @@ export function startRecording(o: RecordOptions): string | null {
     // Кодировщик не запустился: вернуть прежнее ускорение и убрать холст записи
     stream?.getTracks().forEach((t) => t.stop());
     releaseCanvas();
-    app.setSpeed(before.speed);
-    app.setPlaying(before.playing);
-    app.setSimTime(before.time);
+    app.endRecordingClock();
+    app.setSimTime(time);
     console.warn('Запись видео не началась:', e);
     return 'Браузер не дал записать видео';
   }
@@ -171,7 +165,7 @@ export function startRecording(o: RecordOptions): string | null {
   // В фоновой вкладке кадры не идут: запись всё равно кончится вовремя, и ускорение вернётся
   deadline = setTimeout(finish, o.durationSec * 1000 + 250);
   unsubscribe = useAppStore.subscribe((state) => {
-    if (state.record !== before.record || (o.kind === 'globe' ? state.view === '2d' : state.view === '3d')) finish();
+    if (!state.recordingClock || (o.kind === 'globe' ? state.view === '2d' : state.view === '3d')) finish();
   });
   stopActive = finish;
   return null;

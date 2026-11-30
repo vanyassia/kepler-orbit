@@ -298,3 +298,34 @@ li:first-child .pass {
     height: 36px;
   }
 }
+
+.pointDialog:modal {
+  width: min(390px, calc(100vw - 32px));
+}
+
+.coordinates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+
+.coordinates label {
+  display: grid;
+  gap: var(--sp-1);
+  font-size: var(--fs-caption);
+}
+
+.coordinates input {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding-inline: var(--sp-2);
+  border: 1px solid var(--field-edge);
+  border-radius: var(--r-control);
+  background: var(--bg-0);
+  font: 16px var(--font-data);
+}
+
+.coordinates input[aria-invalid='true'] {
+  border-color: var(--danger);
+}

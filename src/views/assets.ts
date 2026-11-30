@@ -117,12 +117,12 @@ export interface MapImage {
   closed?: boolean;
 }
 
-/** Копии готовит отдельный поток: пересчёт 8K до размера экрана здесь занял бы 0,3 с. */
-function loadMapImage(url: string): Promise<MapImage> {
-  const plain = () => loadImage(url).then((img) => ({ levels: [img], fullUrl: null }));
+/** На обычном масштабе карте достаточно уменьшенного файла. */
+function loadMapImage(url: string): Promise<(ImageBitmap | HTMLImageElement)[]> {
+  const plain = () => loadImage(url).then((img) => [img]);
   if (!OFF_THREAD) return plain();
   return askWorker<{ id: number; levels: ImageBitmap[]; complete: boolean }>({ type: 'levels', id: newImageId(), url }).then(
-    ({ levels, complete }) => ({ levels, fullUrl: complete ? null : url }),
+    ({ levels }) => levels,
     (e) => {
       console.warn('Снимок карты загружается обычным способом:', url, e);
       return plain();
@@ -130,54 +130,59 @@ function loadMapImage(url: string): Promise<MapImage> {
   );
 }
 
-/** Полный снимок нужен, когда самая большая копия уже уже видимой ширины карты. */
+/** Полный снимок нужен, когда карта в пикселях шире лёгкой копии. */
 export function ensureFullImage(img: MapImage, px: number, onReady: () => void) {
   const url = img.fullUrl;
   if (!url || img.closed || px <= img.levels[img.levels.length - 1].width) return;
   img.fullUrl = null;
-  void askWorker<{ id: number; levels: ImageBitmap[]; complete: boolean }>({ type: 'full', id: newImageId(), url }).then(
-    ({ levels: [full] }) => {
+  const plain = () => loadImage(url, 'low');
+  const full = OFF_THREAD
+    ? askWorker<{ id: number; levels: ImageBitmap[]; complete: boolean }>({ type: 'full', id: newImageId(), url })
+      .then(({ levels: [bitmap] }) => bitmap)
+      .catch((e) => {
+        console.warn('Подробный снимок карты загружается обычным способом:', url, e);
+        return plain();
+      })
+    : plain();
+  void full.then(
+    (source) => {
       if (img.closed) {
-        full.close();
+        if ('close' in source) source.close();
         return;
       }
-      img.levels = [...img.levels, full];
+      img.levels.push(source);
       onReady();
     },
     (e) => console.warn('Полный снимок карты недоступен:', url, e),
   );
 }
 
-/** Прогрессивная загрузка для карты: возвращает лучшее из уже подготовленного. */
+/** Загружает лёгкий снимок, оставляя подробный для приближения. */
 export function useProgressiveImage(urls: readonly string[]): MapImage | null {
-  const [image, setImage] = useState<{ key: string; img: MapImage } | null>(null);
-  const key = urls.join('|');
+  const [url, fullUrl] = urls;
+  const [image, setImage] = useState<{ url: string; img: MapImage } | null>(null);
   useEffect(() => {
+    if (!url) return;
     let alive = true;
-    const loaded: MapImage[] = [];
-    const close = (img: MapImage) => {
-      img.closed = true;
-      for (const level of img.levels) if ('close' in level) level.close();
-      img.levels = [];
-    };
-    setImage(null);
-    void (async () => {
-      for (const url of urls) {
-        const next = await loadMapImage(url).catch(() => null);
-        if (!next) continue;
-        if (!alive) {
-          close(next);
-          return;
-        }
-        loaded.push(next);
-        setImage({ key, img: next });
-      }
-    })();
+    let image: MapImage | undefined;
+    void loadMapImage(url).then(
+      (levels) => {
+        image = { levels, fullUrl: fullUrl ?? null };
+        if (alive) setImage({ url, img: image });
+        else closeMapImage(image);
+      },
+      (e) => console.warn('Снимок карты недоступен:', url, e),
+    );
     return () => {
       alive = false;
-      for (const img of loaded) close(img);
+      if (image) closeMapImage(image);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  return image?.key === key ? image.img : null;
+  }, [url, fullUrl]);
+  return image && image.url === url && !image.img.closed ? image.img : null;
+}
+
+function closeMapImage(img: MapImage) {
+  img.closed = true;
+  for (const level of img.levels) if ('close' in level) level.close();
+  img.levels = [];
 }

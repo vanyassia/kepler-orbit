@@ -11,7 +11,6 @@ import styles from './TopBar.module.css';
 import { fmtTime } from './format';
 
 export function TopBar() {
-  const now = useWallClock();
   const sidebarOpen = useAppStore((s) => s.sidebarOpen);
   const setSidebarOpen = useAppStore((s) => s.setSidebarOpen);
   const hasOrbit = useAppStore((s) => !!s.orbit);
@@ -45,7 +44,7 @@ export function TopBar() {
           className={`${styles.iconBtn} ${styles.exportBtn}`}
           onClick={startPresentation}
           disabled={!hasOrbit}
-          aria-label="Режим показа"
+          aria-label="Показ"
           title="Режим показа: только карта или глобус на весь экран. Выход — Esc"
         >
           <Presentation size={16} aria-hidden="true" />
@@ -63,17 +62,24 @@ export function TopBar() {
           <span className={styles.btnLabel}>Выгрузка</span>
         </button>
         <SettingsButton className={styles.iconBtn} />
-        <div className={styles.clocks} role="group" aria-label="Текущее время">
-          <span>
-            <span className={styles.zone}>UTC</span> <span className="num">{fmtTime(now)}</span>
-          </span>
-          <span>
-            <span className={styles.zone}>МСК</span> <span className="num">{fmtTime(now, 'MSK')}</span>
-          </span>
-        </div>
+        <WallClocks />
       </div>
       <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} />
     </header>
+  );
+}
+
+function WallClocks() {
+  const now = useWallClock();
+  return (
+    <div className={styles.clocks} role="group" aria-label="Текущее время">
+      <span>
+        <span className={styles.zone}>UTC</span> <span className="num">{fmtTime(now)}</span>
+      </span>
+      <span>
+        <span className={styles.zone}>МСК</span> <span className="num">{fmtTime(now, 'MSK')}</span>
+      </span>
+    </div>
   );
 }
 

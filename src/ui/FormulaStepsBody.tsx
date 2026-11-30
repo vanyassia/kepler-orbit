@@ -27,7 +27,7 @@ interface Step {
 }
 
 function Formula({ tex }: { tex: string }) {
-  const html = useMemo(() => katex.renderToString(tex, { throwOnError: false, displayMode: true, output: 'html', strict: 'ignore' }), [tex]);
+  const html = useMemo(() => katex.renderToString(tex, { throwOnError: false, displayMode: true, output: 'htmlAndMathml', strict: 'ignore' }), [tex]);
   return <div className={styles.formula} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 

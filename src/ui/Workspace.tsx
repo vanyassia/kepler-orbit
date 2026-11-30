@@ -1,5 +1,7 @@
 import { Cloud, Columns2, Globe2, Map, Mountain, RotateCw, Satellite, SatelliteDish } from 'lucide-react';
-import { lazy, Suspense, useDeferredValue, useEffect, useRef, ViewTransition } from 'react';
+import { lazy, Suspense, useDeferredValue, useRef, ViewTransition } from 'react';
+import { isCustomId } from '../data/custom';
+import { satelliteTitle } from './satelliteTitle';
 import { DEFAULT_SATELLITE } from '../data/orbiters';
 import type { ViewMode } from '../state/store';
 import { useAppStore } from '../state/store';
@@ -10,10 +12,11 @@ import viewFailedArt from './illustrations/view-failed.webp';
 import styles from './Workspace.module.css';
 import { rovingKeyDown, rovingTabIndex } from './roving';
 
-const loadGlobeView = () => import('../views/globe3d/GlobeView');
-const GlobeView = lazy(loadGlobeView);
-const loadMapView = () => import('../views/map2d/MapView');
-const MapView = lazy(loadMapView);
+const GlobeView = lazy(() => import('../views/globe3d/GlobeView').catch((error: unknown) => {
+  console.warn('Не удалось загрузить глобус:', error);
+  return { default: GlobeLoadFailed };
+}));
+const MapView = lazy(() => import('../views/map2d/MapView'));
 
 const VIEWS: { id: ViewMode; label: string; icon: typeof Map }[] = [
   { id: 'split', label: 'Оба вида', icon: Columns2 },
@@ -52,12 +55,6 @@ export function Workspace() {
   opened.current.map ||= shownView !== '3d';
   const { globe: globeOpened, map: mapOpened } = opened.current;
 
-  // Второй вид открывается не сразу, но к первому нажатию его код уже готов
-  useEffect(() => {
-    const timer = setTimeout(() => void (useAppStore.getState().view === '2d' ? loadGlobeView() : loadMapView()), 3000);
-    return () => clearTimeout(timer);
-  }, []);
-
   return (
     <div className={styles.workspace} data-view={shownView}>
       <div
@@ -73,6 +70,7 @@ export function Workspace() {
             key={id}
             type="button"
             role="tab"
+            aria-label={label}
             aria-selected={view === id}
             tabIndex={rovingTabIndex(view === id)}
             className={styles.tab}
@@ -85,11 +83,12 @@ export function Workspace() {
       </div>
       <VenusSurfaceSwitch />
       {!hasRecord && (error || loading) && <EmptyState error={error} />}
+      {hasRecord && error && <SelectionError message={error} />}
       <RecordingChip />
       {globeOpened && (
         <ViewTransition key="globe" enter="pane-in" update="pane-move" default="none">
           <section className={styles.pane} aria-label="Трёхмерный вид" hidden={shownView === '2d'}>
-            <ErrorBoundary fallback={<ViewFailed title="Глобус не запустился" hint="Браузер не дал WebGL, либо страница устарела после обновления сайта. Карта работает и без WebGL." showMap={shownView === '3d'} />}>
+            <ErrorBoundary fallback={<GlobeLoadFailed />}>
               <Suspense fallback={<div className={styles.loading}>Загрузка глобуса…</div>}>
                 {/* Глобус проявляется, когда загрузился его код; надпись загрузки исчезает сразу */}
                 <ViewTransition enter="fade-in" default="none">
@@ -151,6 +150,13 @@ function VenusSurfaceSwitch() {
   );
 }
 
+function GlobeLoadFailed() {
+  const globeOnly = useAppStore((s) => s.view === '3d');
+  return <ViewFailed title="Глобус не запустился"
+    hint="Проверьте подключение к интернету и поддержку WebGL в браузере. Карту можно открыть без WebGL."
+    showMap={globeOnly} />;
+}
+
 /** Панель не смогла запуститься: что случилось и что делать дальше. */
 function ViewFailed({ title, hint, showMap = false }: { title: string; hint: string; showMap?: boolean }) {
   const setView = useAppStore((s) => s.setView);
@@ -175,31 +181,53 @@ function ViewFailed({ title, hint, showMap = false }: { title: string; hint: str
   );
 }
 
+function retrySelection() {
+  const s = useAppStore.getState();
+  void s.loadNorad(s.lastNorad ?? DEFAULT_SATELLITE[s.body], s.lastBody);
+}
+
+function SelectionError({ message }: { message: string }) {
+  const record = useAppStore((s) => s.record);
+  const name = useAppStore((s) => s.pendingName);
+  return (
+    <div className={styles.selectionError} data-chrome="">
+      <div role="alert">
+        <strong>Не удалось загрузить «{name}»</strong>
+        <span>{message} Показана орбита «{record && satelliteTitle(record.elements).title}».</span>
+      </div>
+      <button type="button" className={styles.retry} onClick={retrySelection}>Повторить запрос</button>
+    </div>
+  );
+}
+
 /** Нет данных: идёт загрузка или все источники недоступны. */
 function EmptyState({ error }: { error: string | null }) {
-  const retry = () => {
-    const s = useAppStore.getState();
-    void s.loadNorad(s.lastNorad ?? DEFAULT_SATELLITE[s.body], s.lastBody);
-  };
   // Номера нет в каталоге (опечатка в ссылке) — повтор не поможет, нужен выход к спутнику по умолчанию
   const body = useAppStore((s) => s.body);
   const fallbackId = DEFAULT_SATELLITE[body];
   const failedId = useAppStore((s) => s.lastNorad);
+  const missingCustom = failedId !== null && isCustomId(failedId);
+  const hasSaved = useAppStore((s) => s.customSats.some((sat) => sat.body === body));
   return (
     <div className={styles.empty} role={error ? 'alert' : 'status'}>
       <div className={styles.emptyCard}>
         {error ? (
           <>
             <img className={styles.art} src={noSignalArt} alt="" width={160} height={160} />
-            <h2>Не удалось получить элементы орбиты</h2>
+            <h2>{missingCustom ? 'Своя орбита недоступна' : 'Не удалось получить элементы орбиты'}</h2>
             <p>{error}</p>
-            <p className={styles.emptyHint}>
+            {!missingCustom && <p className={styles.emptyHint}>
               Проверьте подключение к интернету и повторите запрос. Можно выбрать другой спутник{body === 'earth' ? ' или ввести TLE вручную через поиск' : ''}.
-            </p>
+            </p>}
             <div className={styles.actions}>
-              <button type="button" className={styles.retry} onClick={retry}>
+              {missingCustom && hasSaved && (
+                <button type="button" className={`${styles.retry} ${styles.openSidebar}`} onClick={() => useAppStore.getState().setSidebarOpen(true)}>
+                  Открыть список спутников
+                </button>
+              )}
+              {!missingCustom && <button type="button" className={styles.retry} onClick={retrySelection}>
                 <RotateCw size={15} aria-hidden="true" /> Повторить запрос
-              </button>
+              </button>}
               {failedId !== fallbackId && (
                 <button type="button" className={styles.retry} onClick={() => void useAppStore.getState().loadNorad(fallbackId, body)}>
                   <Satellite size={15} aria-hidden="true" /> {body === 'earth' ? 'Открыть МКС' : 'Открыть спутник по умолчанию'}

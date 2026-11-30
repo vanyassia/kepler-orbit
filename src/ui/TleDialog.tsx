@@ -13,6 +13,10 @@ export function TleDialog({ open, onClose }: { open: boolean; onClose: () => voi
   const ref = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const editText = (value: string) => {
+    setText(value);
+    setError(null);
+  };
   const setRecord = useAppStore((s) => s.setRecord);
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const errorId = useId();
@@ -57,20 +61,18 @@ export function TleDialog({ open, onClose }: { open: boolean; onClose: () => voi
           autoComplete="off"
           className={styles.area}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => editText(e.target.value)}
           placeholder={EXAMPLE}
           rows={4}
           spellCheck={false}
           aria-invalid={!!error}
           aria-describedby={error ? errorId : undefined}
         />
-        {error && (
-          <p id={errorId} className={styles.error} role="alert">
-            {error}
-          </p>
-        )}
+        <div className={styles.errorSlot}>
+          {error && <p id={errorId} className={styles.error} role="alert">{error}</p>}
+        </div>
         <div className={styles.actions}>
-          <button type="button" className={styles.secondary} onClick={() => setText(EXAMPLE)}>
+          <button type="button" className={styles.secondary} onClick={() => editText(EXAMPLE)}>
             Подставить пример (МКС)
           </button>
           <button type="submit" className={styles.primary}>

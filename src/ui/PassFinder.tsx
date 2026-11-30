@@ -46,7 +46,7 @@ export function PassFinder() {
   return (
     <section id={SECTION_ID} className={styles.section} aria-labelledby="passes-h">
       <div className={styles.head}>
-        <h2 id="passes-h" className={styles.h2}>
+        <h2 id="passes-h" className={styles.h2} tabIndex={-1}>
           {target.name ? `Пролёты: ${target.name}` : 'Пролёты над точкой'}
         </h2>
         <button type="button" className={styles.remove} onClick={() => st().clearPassTarget()} aria-label="Убрать точку" title="Убрать точку">
@@ -138,7 +138,19 @@ export function PassFinder() {
 /** Плашка на карте: место, ближайший пролёт, кнопки «Все пролёты» и «Убрать точку». */
 export function PassChip() {
   const search = usePassSearch();
-  if (!search) return null;
+  return (
+    <>
+      <div className="visually-hidden" role="status">
+        {search && `${search.target.name ?? 'Выбрана точка'}, ${fmtLat(search.target.lat, 2)}, ${fmtLon(search.target.lon, 2)}. ${search.result.passes.length
+          ? `Найдено пролётов: ${search.result.passes.length}.`
+          : 'Пролётов за выбранный срок нет.'}`}
+      </div>
+      {search && <PassChipContent search={search} />}
+    </>
+  );
+}
+
+function PassChipContent({ search }: { search: NonNullable<ReturnType<typeof usePassSearch>> }) {
   const { target, radius, days, result, stateOf, t } = search;
   const next = result.passes.find((p) => stateOf(p) !== 'past');
   const showList = () => {
@@ -146,10 +158,13 @@ export function PassChip() {
     const drawer = drawerSidebar();
     if (drawer) st.setSidebarOpen(true);
     // Панель на телефоне выезжает 220 мс — прокручиваем, когда она уже на месте
-    setTimeout(() => document.getElementById(SECTION_ID)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), drawer ? 240 : 0);
+    setTimeout(() => {
+      document.getElementById('passes-h')?.focus({ preventScroll: true });
+      document.getElementById(SECTION_ID)?.scrollIntoView({ block: 'start' });
+    }, drawer ? 240 : 0);
   };
   return (
-    <div className={styles.chip} role="status" data-chrome="">
+    <div className={styles.chip} data-chrome="">
       <MapPin size={14} className={styles.chipPin} aria-hidden="true" />
       <span className={styles.chipText}>
         <b>{target.name ?? 'Точка'}</b>

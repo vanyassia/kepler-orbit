@@ -12,7 +12,7 @@
 }
 
 /* Широкая область — виды рядом */
-@container (min-aspect-ratio: 2.1) {
+@container workarea (min-aspect-ratio: 21 / 10) {
   .workspace[data-view='split'] {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
@@ -34,7 +34,7 @@
   border-top: 1px solid var(--line);
 }
 
-@container (min-aspect-ratio: 2.1) {
+@container workarea (min-aspect-ratio: 21 / 10) {
   .workspace[data-view='split'] .pane + .pane {
     border-top: 0;
     border-left: 1px solid var(--line);
@@ -225,5 +225,47 @@
     height: 28px;
     padding: 0 10px;
     font-size: var(--fs-caption);
+  }
+}
+
+.selectionError {
+  position: absolute;
+  z-index: 31;
+  top: calc(var(--sp-3) + 46px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-3);
+  width: min(460px, calc(100% - 2 * var(--sp-3)));
+  padding: var(--sp-3);
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--danger);
+  border-radius: var(--r-control);
+  background: var(--bg-1);
+  color: var(--text-0);
+  font-size: var(--fs-caption);
+}
+
+.selectionError span {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-1);
+}
+
+.selectionError .retry {
+  margin: 0;
+}
+
+@container workarea (max-width: 760px) {
+  :global(:root[data-body='venus']) .selectionError {
+    top: calc(var(--sp-3) + 88px);
+  }
+}
+
+@media (min-width: 1101px) {
+  .openSidebar {
+    display: none;
   }
 }

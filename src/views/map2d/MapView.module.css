@@ -1,4 +1,5 @@
 .wrap {
+  container: kepler-map / size;
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -56,20 +57,23 @@
 }
 
 .legend {
-  position: absolute;
-  left: var(--sp-3);
-  bottom: var(--sp-3);
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-1) var(--sp-3);
   margin: 0;
   padding: 6px var(--sp-3);
   list-style: none;
+  color: var(--text-1);
+  font-size: var(--fs-caption);
+}
+
+.mapLegend {
+  position: absolute;
+  left: var(--sp-3);
+  bottom: var(--sp-3);
   border: 1px solid var(--line);
   border-radius: var(--r-control);
   background: var(--surface-overlay);
-  color: var(--text-1);
-  font-size: var(--fs-caption);
   pointer-events: none;
   max-width: calc(100% - 2 * var(--sp-3));
 }
@@ -109,19 +113,65 @@
   font-size: var(--fs-note);
 }
 
-@media (max-width: 900px) {
-  .legend {
+.choosePoint {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  background: var(--surface-overlay);
+  color: var(--text-0);
+}
+
+.choosePoint:disabled {
+  opacity: 0.45;
+}
+
+.menuLegend {
+  display: none;
+}
+
+@container kepler-map (max-width: 900px) {
+  .mapLegend {
     display: none;
+  }
+
+  .menuLegend {
+    display: flex;
+    margin-top: var(--sp-2);
+    padding: var(--sp-2);
+    border-top: 1px solid var(--line);
+  }
+
+  .legendTitle {
+    width: 100%;
+    color: var(--text-0);
+    font-weight: 500;
   }
 }
 
-/* Сенсорный экран: масштаб меняется щипком, кнопки «+» и «−» лишние */
-@media (pointer: coarse) {
-  .zoom .zoomStep {
-    display: none;
+@container kepler-map (max-height: 285px) {
+  .zoom {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
   }
-  .zoom .zoomStep + .zoomStep + button {
+
+  .zoom button:nth-child(2) {
     border-top: 0;
   }
 }
 
+@container kepler-map (max-width: 360px) {
+  .toolbar {
+    gap: 4px;
+  }
+}
+
+@media (pointer: coarse) {
+  .zoom button {
+    width: 36px;
+    height: 32px;
+  }
+}

@@ -61,9 +61,10 @@ export function validateElements(el: OrbitalElements): void {
     throw new Error(`${el.name || 'Объект'}: ${msg}`);
   };
   if (!Number.isFinite(el.epochMs)) bad('неверная эпоха');
-  if (!(el.meanMotion > 0)) bad('среднее движение должно быть положительным');
+  if (!Number.isFinite(el.meanMotion) || el.meanMotion <= 0) bad('среднее движение должно быть положительным');
   if (!(el.eccentricity >= 0 && el.eccentricity < 1)) bad(`эксцентриситет ${el.eccentricity} вне диапазона [0, 1)`);
-  for (const k of ['inclinationDeg', 'raanDeg', 'argPerigeeDeg', 'meanAnomalyDeg'] as const) {
+  if (!(el.inclinationDeg >= 0 && el.inclinationDeg <= 180)) bad('наклонение должно быть от 0 до 180°');
+  for (const k of [ 'raanDeg', 'argPerigeeDeg', 'meanAnomalyDeg'] as const) {
     if (!Number.isFinite(el[k])) bad(`поле ${k} не число`);
   }
 }

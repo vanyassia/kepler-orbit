@@ -1,7 +1,7 @@
 /**
  * Получение элементов орбит из CelesTrak GP API с запасными вариантами:
  *
- *   свежий кэш (< 2 ч) → CelesTrak онлайн → устаревший кэш или встроенный снимок (у кого эпоха позже) → ошибка.
+ *   Свежий кэш (< 2 ч), иначе параллельно CelesTrak и встроенный снимок. Выбираем запись с более поздней эпохой.
  *
  * API: https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=json
  *      https://celestrak.org/NORAD/elements/gp.php?NAME=ISS&FORMAT=json (поиск по подстроке)
@@ -52,25 +52,27 @@ interface FallbackSnapshot {
   items: OmmRecord[];
 }
 
-let fallbackPromise: Promise<FallbackSnapshot> | null = null;
+let fallbackRequests = new WeakMap<typeof fetch, Promise<FallbackSnapshot>>();
 
-async function loadFallback(fetchImpl: typeof fetch): Promise<FallbackSnapshot> {
-  // no-cache: сайт разрешает кэшировать файлы 10 минут, а в старом снимке может не быть новых спутников
-  fallbackPromise ??= fetchImpl(FALLBACK_URL, { cache: 'no-cache' }).then((r) => {
-    if (!r.ok) throw new Error(`Снимок данных недоступен (${r.status})`);
-    return r.json() as Promise<FallbackSnapshot>;
-  });
-  try {
-    return await fallbackPromise;
-  } catch (e) {
-    fallbackPromise = null;
-    throw e;
-  }
+function loadFallback(fetchImpl: typeof fetch): Promise<FallbackSnapshot> {
+  const existing = fallbackRequests.get(fetchImpl);
+  if (existing) return existing;
+  // HTTP-кэш может содержать снимок, в котором ещё нет нового спутника.
+  const pending = fetchImpl(FALLBACK_URL, { cache: 'no-cache', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
+    .then((r) => {
+      if (!r.ok) throw new Error(`Снимок данных недоступен (${r.status})`);
+      return r.json() as Promise<FallbackSnapshot>;
+    }).catch((e) => {
+      fallbackRequests.delete(fetchImpl);
+      throw e;
+    });
+  fallbackRequests.set(fetchImpl, pending);
+  return pending;
 }
 
 /** Сброс кэша снимка (для тестов). */
 export function resetFallbackCache(): void {
-  fallbackPromise = null;
+  fallbackRequests = new WeakMap();
 }
 
 /** Запрос к GP API. Возвращает массив OMM; пустой массив — «ничего не найдено». */
@@ -128,60 +130,82 @@ function rankByQuery(records: SatelliteRecord[], q: string): SatelliteRecord[] {
   return [...records].sort((a, b) => rank(a) - rank(b) || a.elements.noradId - b.elements.noradId);
 }
 
-/** Одинаковые одновременные запросы объединяются в один (не нагружаем CelesTrak дважды). */
-const inflight = new Map<string, Promise<SatelliteRecord>>();
+/** Одинаковые запросы к каталогу объединяются, если от них не требуется независимая отмена. */
+const inflight = new Map<number, Promise<SatelliteRecord | undefined>>();
 
-/** Загрузка спутника по номеру NORAD. */
-export function loadByNorad(noradId: number, opts: LoaderOptions = {}): Promise<SatelliteRecord> {
-  if (opts.fetchImpl || opts.storage !== undefined) return loadByNoradImpl(noradId, opts); // тесты
-  const key = String(noradId);
-  let p = inflight.get(key);
-  if (!p) {
-    p = loadByNoradImpl(noradId, opts).finally(() => inflight.delete(key));
-    inflight.set(key, p);
-  }
-  return p;
+function loadNetwork(noradId: number, opts: LoaderOptions, now: number) {
+  const request = async () => {
+    const items = (await fetchGp({ catnr: noradId }, opts)).filter((r) => Number(r.NORAD_CAT_ID) === noradId);
+    const [record] = toRecords(items, 'online', now);
+    return record;
+  };
+  if (opts.fetchImpl || opts.storage !== undefined || opts.signal) return request();
+  const existing = inflight.get(noradId);
+  if (existing) return existing;
+  const pending = request().finally(() => inflight.delete(noradId));
+  inflight.set(noradId, pending);
+  return pending;
 }
 
-async function loadByNoradImpl(noradId: number, opts: LoaderOptions): Promise<SatelliteRecord> {
-  const { fetchImpl = fetch, storage = defaultStorage(), now = Date.now() } = opts;
-  const key = `catnr:${noradId}`;
-  const cached = readCache<OmmRecord[]>(storage, key);
+/** Загрузка по номеру. Если каталог задержался, показываем сохранённые элементы до ответа сети. */
+export async function loadByNorad(
+  noradId: number,
+  opts: LoaderOptions = {},
+  onSaved?: (record: SatelliteRecord) => void,
+): Promise<SatelliteRecord> {
+  const { fetchImpl = fetch, storage = defaultStorage(), now = Date.now(), signal } = opts;
+  signal?.throwIfAborted();
+  const cached = readCache<OmmRecord[]>(storage, `catnr:${noradId}`);
+  const cachedItems = Array.isArray(cached?.data) ? cached.data : [];
+  const fromCache = toRecords(cachedItems, 'cache', cached?.savedAt ?? now).find((r) => r.elements.noradId === noradId);
+  if (fromCache && cached && isFresh(cached, now)) return fromCache;
 
-  if (cached && isFresh(cached, now) && cached.data.length) {
-    const [rec] = toRecords(cached.data, 'cache', cached.savedAt);
-    if (rec) return rec;
-  }
-
-  let networkError: unknown;
-  try {
-    const items = await fetchGp({ catnr: noradId }, opts);
-    if (items.length) {
-      writeCache(storage, key, items, now);
-      const [rec] = toRecords(items, 'online', now);
-      if (rec) return rec;
-    }
-    networkError = new Error(`Спутник NORAD ${noradId} не найден в каталоге CelesTrak`);
-  } catch (e) {
-    if (isAbort(e) && opts.signal?.aborted) throw e;
-    networkError = e;
-  }
-
-  // Сети нет. Из сохранённого — кэша браузера и встроенного снимка — берём элементы с более поздней эпохой:
-  // расхождение расчёта с настоящим положением растёт с возрастом элементов, а снимок на сайте
-  // обновляется каждый день и часто свежее кэша, который остался с прошлого захода.
-  const fromCache = cached?.data.length ? toRecords(cached.data, 'cache', cached.savedAt)[0] : undefined;
-  let fromSnapshot: SatelliteRecord | undefined;
-  try {
-    const snap = await loadFallback(fetchImpl);
+  let knownSaved = fromCache;
+  let waited = false;
+  let completed = false;
+  const offerSaved = () => {
+    if (knownSaved && waited && !completed && !signal?.aborted) onSaved?.(knownSaved);
+  };
+  const saved = loadFallback(fetchImpl).then((snap) => {
     const found = snap.items.find((r) => Number(r.NORAD_CAT_ID) === noradId);
-    if (found) [fromSnapshot] = toRecords([found], 'fallback', Date.parse(snap.savedAt));
-  } catch {
-    // снимок тоже недоступен — остаётся кэш или исходная ошибка
+    const fromSnapshot = found && toRecords([found], 'fallback', Date.parse(snap.savedAt))[0];
+    if (fromSnapshot && (!knownSaved || fromSnapshot.elements.epochMs > knownSaved.elements.epochMs)) {
+      knownSaved = fromSnapshot;
+      offerSaved();
+    }
+    return knownSaved;
+  }).catch(() => fromCache);
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  if (onSaved) {
+    timer = setTimeout(() => {
+      waited = true;
+      offerSaved();
+    }, 350);
   }
-  const saved = fromCache && fromSnapshot ? (fromSnapshot.elements.epochMs > fromCache.elements.epochMs ? fromSnapshot : fromCache) : (fromCache ?? fromSnapshot);
-  if (saved) return saved;
-  throw networkError instanceof Error ? networkError : new Error('Не удалось загрузить данные спутника');
+
+  let online: SatelliteRecord | undefined;
+  let unavailable = false;
+  try {
+    online = await loadNetwork(noradId, opts, now);
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    unavailable = true;
+  } finally {
+    completed = true;
+    clearTimeout(timer);
+  }
+  if (online && !signal?.aborted && (!knownSaved || online.elements.epochMs >= knownSaved.elements.epochMs)) onSaved?.(online);
+  const local = await saved;
+  signal?.throwIfAborted();
+  if (online && (!local || online.elements.epochMs >= local.elements.epochMs)) {
+    if (online.omm) writeCache(storage, `catnr:${noradId}`, [online.omm], now);
+    return online;
+  }
+  if (local) return local;
+  throw new Error(unavailable
+    ? 'CelesTrak недоступен, сохранённых элементов нет.'
+    : `Спутник NORAD ${noradId} не найден в каталоге CelesTrak`);
 }
 
 /**

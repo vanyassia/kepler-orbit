@@ -1,0 +1,381 @@
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page, type Route } from '@playwright/test';
+import { tleChecksum } from '../src/data/tle';
+
+const catalog = 'https://celestrak.org/**/gp.php?**';
+const snapshotUrl = '**/data/fallback-gp.json';
+const snapshot = JSON.parse(readFileSync(new URL('../public/data/fallback-gp.json', import.meta.url), 'utf8'));
+const iss = snapshot.items.find((item: { NORAD_CAT_ID: number }) => item.NORAD_CAT_ID === 25544);
+const data = (route: Route, items: unknown[]) => route.fulfill({
+  json: items,
+  headers: { 'Access-Control-Allow-Origin': '*' },
+});
+const start = (page: Page) => page.goto('/?view=2d');
+const searchBox = (page: Page) => page.getByRole('combobox', { name: 'Поиск спутника' });
+const heading = (page: Page, name: string) => page.getByRole('heading', { name, level: 1, exact: true });
+
+async function choose(page: Page, name: string) {
+  await searchBox(page).fill(name);
+  await page.getByRole('option', { name: new RegExp(name, 'i') }).first().click();
+}
+
+const errors = new WeakMap<Page, string[]>();
+
+test.beforeEach(async ({ page }) => {
+  const unexpected: string[] = [];
+  errors.set(page, unexpected);
+  page.on('pageerror', (error) => unexpected.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() !== 'error') return;
+    if (/Failed to load resource|net::ERR_FAILED|Load failed/.test(message.text())) return;
+    unexpected.push(message.text());
+  });
+  await page.route(catalog, (route) => route.abort());
+});
+
+test.afterEach(({ page }) => {
+  expect(errors.get(page)).toEqual([]);
+});
+
+test('F01, A06, A07. Выбор из текущего поиска и выход с клавиатуры', async ({ page, browserName }) => {
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  await page.goto('/?sat=20580&view=2d');
+  await expect(heading(page, 'Хаббл')).toBeVisible();
+  const search = searchBox(page);
+  await search.fill('ZARYA');
+  await expect(page.getByRole('option', { name: /ISS \(ZARYA\)/ })).toBeVisible();
+  await search.fill('QABETA');
+  await search.press('Enter');
+  await expect(page.getByRole('option', { name: /ZARYA/ })).toHaveCount(0);
+  await expect(heading(page, 'Хаббл')).toBeVisible();
+  await expect(page).toHaveURL(/sat=20580/);
+
+  await search.press(tab);
+  await expect(page.getByRole('button', { name: 'Ввести TLE вручную' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(search).toBeFocused();
+  await expect(search).toHaveAttribute('aria-expanded', 'false');
+  await search.click();
+  await search.press(tab);
+  await page.keyboard.press(tab);
+  await page.keyboard.press(tab);
+  await expect(search).toHaveAttribute('aria-expanded', 'false');
+
+  await page.getByRole('main').focus();
+  await page.keyboard.press('/');
+  await expect(search).not.toBeFocused();
+  await page.keyboard.press('Alt+Slash');
+  await expect(search).toBeFocused();
+});
+
+test('F02, A03, U01. На телефоне видны ошибка, источник и имена видов', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.route(catalog, (route) => new URL(route.request().url()).searchParams.get('CATNR') === '25544'
+    ? data(route, [iss]) : route.abort());
+  const noSnapshot = (route: Route) => route.abort();
+  await page.route(snapshotUrl, noSnapshot);
+  await start(page);
+  await expect(page).toHaveURL(/sat=25544/);
+  expect(await searchBox(page).evaluate((el: HTMLInputElement) => el.clientWidth)).toBeGreaterThan(58);
+  const views = page.getByRole('tablist', { name: 'Вид', exact: true });
+  for (const name of ['Оба вида', 'Глобус', 'Карта']) await expect(views.getByRole('tab', { name, exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: /Источник данных/ }).click();
+  await expect(page.getByRole('banner').getByRole('status').filter({ hasText: 'Эпоха элементов' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await choose(page, 'Хаббл');
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Хаббл');
+  await expect(alert).toContainText('МКС');
+  await expect(page).toHaveURL(/sat=25544/);
+  await page.unroute(snapshotUrl, noSnapshot);
+  await page.getByRole('button', { name: 'Повторить запрос' }).click();
+  await expect(page).toHaveURL(/sat=20580/);
+  await expect(alert).toHaveCount(0);
+});
+
+async function createOrbit(page: Page, name: string) {
+  await searchBox(page).click();
+  await page.getByRole('button', { name: 'Свой спутник: задать орбиту' }).click();
+  const form = page.getByRole('dialog');
+  await form.getByLabel('Название').fill(name);
+  await form.getByRole('button', { name: 'Создать спутник' }).click();
+  await expect(heading(page, name)).toBeVisible();
+}
+
+test('F03. Адрес своей орбиты различает профили, старый номер не подменяет орбиту', async ({ page, browser }) => {
+  await start(page);
+  await createOrbit(page, 'Альфа');
+  const address = page.url();
+  await page.reload();
+  await expect(heading(page, 'Альфа')).toBeVisible();
+
+  const other = await browser.newContext();
+  try {
+    await other.route(catalog, (route) => route.abort());
+    await other.addInitScript(() => {
+      if (localStorage.getItem('kepler:prefs')) return;
+      localStorage.setItem('kepler:prefs', JSON.stringify({
+        version: 3,
+        state: { customSats: [{
+          id: 9000001, name: 'Бета', body: 'earth', hPeri: 500, hApo: 1800, inclinationDeg: 50,
+          raanDeg: 0, argPerigeeDeg: 0, meanAnomalyDeg: 0, epochMs: Date.now(),
+        }] },
+      }));
+    });
+    const copy = await other.newPage();
+    await copy.goto(address);
+    await expect(copy.getByRole('alert')).toContainText('сохранена в другом браузере');
+    await expect(copy.locator('h1')).toHaveCount(0);
+    await copy.goto(new URL('/?sat=9000001&view=2d', address).href);
+    await expect(copy.getByRole('alert')).toContainText('со старым адресом');
+    await copy.getByRole('button', { name: 'Бета', exact: true }).click();
+    await expect(heading(copy, 'Бета')).toBeVisible();
+    expect(copy.url()).not.toBe(address);
+    expect(copy.url()).not.toContain('sat=9000001');
+  } finally {
+    await other.close();
+  }
+});
+
+test('F04, F06. Наклонение TLE проверяется независимо от контрольной суммы', async ({ page }) => {
+  await start(page);
+  await searchBox(page).click();
+  await page.getByRole('button', { name: 'Ввести TLE вручную' }).click();
+  const dialog = page.getByRole('dialog');
+  const input = dialog.locator('textarea');
+  const example = dialog.getByRole('button', { name: 'Подставить пример (МКС)' });
+  const submit = dialog.getByRole('button', { name: 'Показать орбиту' });
+  await example.click();
+  const [name, first, second] = (await input.inputValue()).split('\n');
+  const bad = second.slice(0, 8) + '190.0000' + second.slice(16, 68);
+  await input.fill(`${name}\n${first}\n${bad}${tleChecksum(bad)}`);
+  await submit.click();
+  await expect(dialog.getByRole('alert')).toContainText('наклонение должно быть от 0 до 180°');
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  await example.click();
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await expect(input).not.toHaveAttribute('aria-invalid', 'true');
+  await submit.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Источник данных.*TLE введён вручную/ })).toBeVisible();
+});
+
+test('A01, A02. Пролёты и формулы доступны с клавиатуры', async ({ page }) => {
+  await start(page);
+  await expect(heading(page, 'МКС')).toBeVisible();
+  const map = page.getByRole('application', { name: /Карта с трассой/ });
+  await map.focus();
+  await map.press('ArrowRight');
+  await map.press('Enter');
+  await page.getByRole('button', { name: 'Все пролёты' }).press('Enter');
+  await expect(page.getByRole('heading', { name: 'Пролёты над точкой' })).toBeFocused();
+
+  await page.getByRole('button', { name: 'Выбрать точку' }).press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Выбрать точку' });
+  await dialog.getByLabel('Широта').fill('55,75');
+  await dialog.getByLabel('Долгота').fill('37,62');
+  await dialog.getByRole('button', { name: 'Найти пролёты' }).press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: /Выбрана точка.*55,75.*37,62/ })).toHaveCount(1);
+
+  await page.getByText('Расчёт по шагам', { exact: true }).click();
+  await expect(page.locator('math')).toHaveCount(11);
+  await expect(page.locator('math').first()).not.toHaveAttribute('aria-hidden', 'true');
+  await expect(page.locator('math mfrac').first()).toHaveCount(1);
+});
+
+test('P01, P02. Снимок виден до сети и карта не загружает глобус заранее', async ({ page }) => {
+  let releaseNetwork!: () => void;
+  const network = new Promise<void>((resolve) => { releaseNetwork = resolve; });
+  await page.route(catalog, async (route) => {
+    await network;
+    await data(route, [{ ...iss, EPOCH: '2030-01-02T00:00:00' }]);
+  });
+  const heavier: string[] = [];
+  page.on('request', (request) => {
+    if (/GlobeView-|earth_(day|night)_8k/.test(request.url())) heavier.push(request.url());
+  });
+  await start(page);
+  try {
+    await expect(heading(page, 'МКС')).toBeVisible({ timeout: 3000 });
+    await expect(page.getByRole('button', { name: /Источник данных.*Встроенный снимок/ })).toBeVisible();
+    await page.waitForTimeout(3300);
+    expect(heavier).toEqual([]);
+  } finally {
+    releaseNetwork();
+  }
+  await expect(page.getByRole('button', { name: /Источник данных.*CelesTrak, онлайн/ })).toBeVisible();
+});
+
+async function recordVideo(page: Page, releaseMap?: () => void) {
+  await page.getByRole('button', { name: 'Выгрузка данных', exact: true }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('tab', { name: 'Видео' }).click();
+  await dialog.getByRole('radiogroup', { name: 'Ускорение времени' }).getByRole('radio', { name: '×300', exact: true }).click();
+  const startButton = dialog.getByRole('button', { name: /^Записать / });
+  if (releaseMap) {
+    await expect(startButton).toBeDisabled();
+    releaseMap();
+  }
+  await expect(startButton).toBeEnabled();
+  await startButton.click();
+  await expect(page.getByRole('button', { name: 'Остановить', exact: true })).toBeVisible();
+  await expect(page.getByText(/Запись 0:01 из/)).toBeVisible();
+}
+
+test('F05. Запись возвращает часы при остановке и выборе аппарата', async ({ page }) => {
+  let releaseMap!: () => void;
+  const mapLoading = new Promise<void>((resolve) => { releaseMap = resolve; });
+  await page.route('**/MapView-*.js', async (route) => {
+    await mapLoading;
+    await route.continue();
+  });
+  await page.goto('/?view=2d', { waitUntil: 'domcontentloaded' });
+  await expect(heading(page, 'МКС')).toBeVisible();
+  await page.getByRole('button', { name: 'Пауза', exact: true }).click();
+  const speeds = page.getByRole('radiogroup', { name: 'Скорость симуляции' });
+  const slow = speeds.getByRole('radio', { name: '×1', exact: true });
+  try {
+    await recordVideo(page, releaseMap);
+  } finally {
+    releaseMap();
+  }
+  await page.getByRole('button', { name: 'Остановить', exact: true }).click();
+  await expect(page.getByText(/Видео готово/)).toBeVisible();
+  await expect(slow).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('button', { name: 'Пуск', exact: true })).toBeVisible();
+
+  await recordVideo(page);
+  await choose(page, 'Хаббл');
+  await expect(heading(page, 'Хаббл')).toBeVisible();
+  await expect(page.getByText(/Видео готово/)).toBeVisible();
+  await expect(slow).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('button', { name: 'Пуск', exact: true })).toBeVisible();
+
+  await recordVideo(page);
+  await choose(page, 'Восток-1');
+  await expect(heading(page, 'Восток-1')).toBeVisible();
+  await expect(speeds.getByRole('radio', { name: '×60', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('button', { name: 'Пауза', exact: true })).toBeVisible();
+});
+
+test.describe('Узкий сенсорный экран', () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 568 } });
+
+  test('A04, U02, U03. На ширине 320 доступны поиск, легенда и таблица', async ({ page }) => {
+    await start(page);
+    await expect(page).toHaveURL(/sat=25544/);
+    const search = searchBox(page);
+    expect(await search.evaluate((el: HTMLInputElement) => el.clientWidth)).toBeGreaterThan(58);
+    await search.fill('25544');
+    await expect(page.getByRole('option', { name: /МКС/ })).toBeVisible();
+    await search.press('Escape');
+
+    await page.getByRole('button', { name: 'Слои', exact: true }).click();
+    const legend = page.getByRole('list', { name: 'Условные обозначения' });
+    await expect(legend).toContainText('Солнце в зените');
+    await legend.scrollIntoViewIfNeeded();
+    await expect(legend).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Приблизить', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Отдалить', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Параметры спутника' }).click();
+    await page.getByRole('button', { name: 'Выгрузка данных', exact: true }).click();
+    const exportDialog = page.getByRole('dialog', { name: 'Выгрузка данных' });
+    const preview = exportDialog.getByRole('region', { name: 'Образец выгрузки' });
+    await preview.focus();
+    await expect(preview).toBeFocused();
+    await preview.press('ArrowRight');
+    await expect.poll(() => preview.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+    await exportDialog.getByRole('radio', { name: 'JSON', exact: true }).click();
+    await expect(exportDialog.getByRole('button', { name: 'Скопировать JSON' })).toBeVisible();
+  });
+});
+
+test('F07. После сбоя загрузки глобуса можно вернуться к карте и повторить', async ({ page }) => {
+  const globeModule = '**/GlobeView-*.js';
+  const unavailable = (route: Route) => route.abort();
+  await page.route(globeModule, unavailable);
+  await start(page);
+  await page.getByRole('tab', { name: 'Глобус', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Глобус не запустился' })).toBeVisible();
+  await page.getByRole('button', { name: 'Открыть карту' }).click();
+  await expect(page.getByRole('application', { name: /Карта с трассой/ })).toBeVisible();
+  await page.unroute(globeModule, unavailable);
+  await page.reload();
+  await page.getByRole('tab', { name: 'Глобус', exact: true }).click();
+  await expect(page.locator('section[aria-label="Трёхмерный вид"] canvas')).toBeVisible();
+});
+
+test('R01. Оба вида перестраиваются по пропорциям рабочей области', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 760 });
+  await start(page);
+  await page.getByRole('tab', { name: 'Оба вида' }).click();
+  const map = page.locator('section[aria-label="Карта"]');
+  const globe = page.locator('section[aria-label="Трёхмерный вид"]');
+  const sideBySide = async () => {
+    const [a, b] = await Promise.all([map.boundingBox(), globe.boundingBox()]);
+    return a && b && Math.abs(a.y - b.y) < 1 && a.x > b.x;
+  };
+  await expect.poll(sideBySide).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(sideBySide).toBe(false);
+  await expect.poll(async () => {
+    const [a, b] = await Promise.all([map.boundingBox(), globe.boundingBox()]);
+    return a && b && a.y > b.y && Math.abs(a.x - b.x) < 1;
+  }).toBe(true);
+});
+
+test('P04. Неподвижная карта не запрашивает кадры и отзывается на ввод', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = window.requestAnimationFrame.bind(window);
+    const probe = window as Window & { mapFrames: number };
+    probe.mapFrames = 0;
+    window.requestAnimationFrame = (callback) => original((now) => {
+      probe.mapFrames++;
+      callback(now);
+    });
+  });
+  await start(page);
+  await expect(heading(page, 'МКС')).toBeVisible();
+  await page.getByRole('button', { name: 'Пауза', exact: true }).click();
+  const frames = () => page.evaluate(() => (window as Window & { mapFrames: number }).mapFrames);
+  await expect(async () => {
+    const count = await frames();
+    await page.waitForTimeout(300);
+    expect(await frames()).toBe(count);
+  }).toPass({ timeout: 5000 });
+
+  const still = await frames();
+  await page.getByRole('button', { name: 'Приблизить', exact: true }).click();
+  await expect.poll(frames).toBeGreaterThan(still + 2);
+  await page.waitForTimeout(350);
+  const resumed = await frames();
+  await page.getByRole('button', { name: 'Пуск', exact: true }).click();
+  await expect.poll(frames).toBeGreaterThan(resumed + 4);
+});
+
+test.describe('Сенсорный экран', () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 812 } });
+
+  test('A05. Масштаб, сброс и источник доступны касанием', async ({ page }) => {
+    await start(page);
+    await expect(page).toHaveURL(/sat=25544/);
+    await page.getByRole('button', { name: 'Пауза', exact: true }).tap();
+    const canvas = page.locator('canvas');
+    const capture = () => canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+    const before = await capture();
+    await page.getByRole('button', { name: 'Приблизить', exact: true }).tap();
+    await expect.poll(capture).not.toBe(before);
+    await page.waitForTimeout(300);
+    const zoomed = await capture();
+    await page.getByRole('button', { name: 'Отдалить', exact: true }).tap();
+    await expect.poll(capture).not.toBe(zoomed);
+    await page.getByRole('button', { name: 'Вся карта', exact: true }).tap();
+    const source = page.getByRole('button', { name: /Источник данных/ });
+    await source.tap();
+    await expect(page.getByRole('banner').getByRole('status').filter({ hasText: 'Эпоха элементов' })).toBeVisible();
+    await source.tap();
+    await expect(source).toHaveAttribute('aria-expanded', 'false');
+  });
+});

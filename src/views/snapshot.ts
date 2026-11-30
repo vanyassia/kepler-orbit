@@ -21,11 +21,20 @@ interface Source {
 }
 
 const sources = new Map<SnapshotKind, Source>();
+const listeners = new Set<() => void>();
+
+export function subscribeSnapshots(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
 
 export function registerSnapshot(kind: SnapshotKind, source: Source): () => void {
   sources.set(kind, source);
+  listeners.forEach((listener) => listener());
   return () => {
-    if (sources.get(kind) === source) sources.delete(kind);
+    if (sources.get(kind) !== source) return;
+    sources.delete(kind);
+    listeners.forEach((listener) => listener());
   };
 }
 

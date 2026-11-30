@@ -252,3 +252,16 @@
     inset: -4px -6px;
   }
 }
+
+@media (max-width: 420px) {
+  .trigger {
+    width: 40px;
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .triggerLabel,
+  .chevron {
+    display: none;
+  }
+}

@@ -72,6 +72,19 @@ describe('TLE', () => {
     expect(() => parseTle([name, l1, broken].join('\n'))).toThrow(/контрольная сумма в строке 2/);
   });
 
+  it.each([
+    ['  0.0000', 0],
+    ['180.0000', 180],
+    [' -0.0001', null],
+    ['180.0001', null],
+  ])('проверяет границы наклонения %s после проверки контрольной суммы', (field, expected) => {
+    const [name, first, second] = issTle.split('\n');
+    const line = second.slice(0, 8) + field + second.slice(16, 68);
+    const parse = () => parseTle([name, first, line + tleChecksum(line)].join('\n'));
+    if (expected === null) expect(parse).toThrow(/наклонение должно быть от 0 до 180°/);
+    else expect(parse().inclinationDeg).toBe(expected);
+  });
+
   it('эпоха: год из двух цифр и день года', () => {
     expect(tleEpochToMs(0, 1.5)).toBe(Date.UTC(2000, 0, 1, 12));
     expect(tleEpochToMs(99, 365)).toBe(Date.UTC(1999, 11, 31));

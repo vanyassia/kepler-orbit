@@ -31,3 +31,16 @@
 Полное описание с выводом формул и контрольными примерами — в [docs/formulas.md](docs/formulas.md).
 
 Снимки поверхностей: NASA и [Solar System Scope](https://www.solarsystemscope.com/textures/) (CC BY 4.0).
+
+## Проверка и публикация
+
+```sh
+npm ci
+npx playwright install chromium webkit
+npm test
+npm run build
+npm run test:browser
+```
+
+Команда `npm run deploy` проверяет модель, собирает сайт и прогоняет браузерные сценарии перед публикацией.
+Ежедневное обновление данных на GitHub проходит те же проверки.

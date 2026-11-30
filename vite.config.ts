@@ -11,6 +11,19 @@ export default defineConfig({
     writeBundle(output) {
       if (output.dir) rmSync(join(output.dir, '.DS_Store'), { force: true });
     },
+  }, {
+    name: 'production-content-security-policy',
+    apply: 'build',
+    transformIndexHtml() {
+      return [{
+        tag: 'meta',
+        attrs: {
+          'http-equiv': 'Content-Security-Policy',
+          content: "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://celestrak.org; worker-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'",
+        },
+        injectTo: 'head-prepend',
+      }];
+    },
   }],
   // Относительный base — собранное приложение можно открыть из любой папки/хостинга.
   base: './',

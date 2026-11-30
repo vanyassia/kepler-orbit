@@ -18,9 +18,7 @@ type Item = Popular | { kind: 'result'; record: SatelliteRecord };
 export function SatelliteSearch({ className }: { className?: string }) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [results, setResults] = useState<SatelliteRecord[] | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [search, setSearch] = useState<{ query: string; items: SatelliteRecord[]; notice?: string }>();
   const [active, setActive] = useState(0);
   const [tleOpen, setTleOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
@@ -33,36 +31,28 @@ export function SatelliteSearch({ className }: { className?: string }) {
   const body = useAppStore((s) => s.body);
   const earth = body === 'earth';
 
-  // Поиск с задержкой 300 мс; предыдущий запрос отменяется
+  const needle = query.trim().toLowerCase();
+  const remoteQuery = open && earth && !/[а-яё]/i.test(needle) && (needle.length >= 2 || /^\d+$/.test(needle)) ? needle : '';
+  const currentSearch = remoteQuery && search?.query === remoteQuery ? search : undefined;
+  const busy = Boolean(remoteQuery && !currentSearch);
+  const notice = currentSearch?.notice;
+
   useEffect(() => {
-    const q = query.trim();
-    // Каталог CelesTrak — только для спутников Земли и только латиницей или по номеру;
-    // на Луне и Марсе и для русских названий ищем по местному списку
-    if (!earth || /[а-яё]/i.test(q) || (q.length < 2 && !/^\d+$/.test(q))) {
-      setResults(null);
-      setNotice(null);
-      setBusy(false);
-      return;
-    }
+    if (!remoteQuery) return;
     const ctrl = new AbortController();
-    setBusy(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await searchSatellites(q, { signal: ctrl.signal });
-        setResults(res.items);
-        setNotice(res.notice ?? null);
-        setActive(0);
-      } catch (e) {
-        if (!ctrl.signal.aborted) setNotice(e instanceof Error ? e.message : String(e));
-      } finally {
-        if (!ctrl.signal.aborted) setBusy(false);
+        const res = await searchSatellites(remoteQuery, { signal: ctrl.signal });
+        if (!ctrl.signal.aborted) setSearch({ query: remoteQuery, ...res });
+      } catch {
+        if (!ctrl.signal.aborted) setSearch({ query: remoteQuery, items: [], notice: 'Не удалось выполнить поиск в CelesTrak' });
       }
     }, 300);
     return () => {
       ctrl.abort();
       clearTimeout(timer);
     };
-  }, [query, earth]);
+  }, [remoteQuery]);
 
   // Закрытие по клику вне
   useEffect(() => {
@@ -73,7 +63,6 @@ export function SatelliteSearch({ className }: { className?: string }) {
     return () => document.removeEventListener('pointerdown', onDown);
   }, []);
 
-  const needle = query.trim().toLowerCase();
   const catalog: Popular[] = earth
     ? POPULAR_GROUPS.flatMap((g) => g.satellites.map((s) => ({ kind: 'popular' as const, ...s, group: g.label })))
     : ORBITERS.filter((o) => o.body === body).map((o) => ({ kind: 'popular', noradId: o.naifId, title: o.title, note: o.note }));
@@ -81,15 +70,15 @@ export function SatelliteSearch({ className }: { className?: string }) {
   const local = needle ? catalog.filter(matches) : catalog;
   // Сначала свой список с русскими названиями, затем остальное из каталога CelesTrak
   const known = new Set(local.map((p) => p.noradId));
-  const remote: Item[] = (results ?? []).filter((r) => !known.has(r.elements.noradId)).map((record) => ({ kind: 'result', record }));
+  const remote: Item[] = (currentSearch?.items ?? []).filter((r) => !known.has(r.elements.noradId)).map((record) => ({ kind: 'result', record }));
   const items: Item[] = [...local, ...remote];
 
   const choose = (item: Item) => {
     if (item.kind === 'popular') void loadNorad(item.noradId, body);
     else setRecord(item.record);
-    setOpen(false);
     setQuery('');
-    inputRef.current?.blur();
+    inputRef.current?.focus();
+    setOpen(false);
   };
 
   // Список длиннее окна: выбранная клавишами строка должна оставаться видимой
@@ -99,7 +88,7 @@ export function SatelliteSearch({ className }: { className?: string }) {
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown') {
+    if (e.key === 'ArrowDown' && items.length) {
       e.preventDefault();
       setOpen(true);
       moveActive(Math.min(active + 1, items.length - 1));
@@ -109,14 +98,22 @@ export function SatelliteSearch({ className }: { className?: string }) {
     } else if (e.key === 'Enter' && open && items[active]) {
       e.preventDefault();
       choose(items[active]);
-    } else if (e.key === 'Escape') {
-      setOpen(false);
-      inputRef.current?.blur();
     }
   };
 
   return (
-    <div className={className ? `${styles.root} ${className}` : styles.root} ref={rootRef}>
+    <div className={className ? `${styles.root} ${className}` : styles.root} ref={rootRef}
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(e) => {
+        if (!open || e.key !== 'Escape' || (e.target as HTMLElement).closest('dialog')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        inputRef.current?.focus();
+        setOpen(false);
+      }}
+    >
       <label className={styles.field}>
         {busy ? <LoaderCircle className={styles.spin} size={16} /> : <Search size={16} />}
         <span className="visually-hidden">Поиск спутника</span>
@@ -147,16 +144,18 @@ export function SatelliteSearch({ className }: { className?: string }) {
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
+          onClick={() => setOpen(true)}
           onKeyDown={onKeyDown}
           role="combobox"
           aria-expanded={open}
-          aria-controls={listId}
+          aria-controls={open ? listId : undefined}
+          aria-keyshortcuts="Alt+/"
           aria-activedescendant={open && items[active] ? `${listId}-${active}` : undefined}
           aria-autocomplete="list"
           autoComplete="off"
           spellCheck={false}
         />
-        <kbd className={styles.kbd}>/</kbd>
+        <kbd className={styles.kbd} aria-hidden="true">Alt+/</kbd>
       </label>
 
       {open && (
@@ -241,13 +240,13 @@ export function SatelliteSearch({ className }: { className?: string }) {
   );
 }
 
-/** Клавиша «/» переводит фокус в поиск. */
+/** Сочетание Alt+/ переводит фокус в поиск. */
 function SlashShortcut({ onTrigger }: { onTrigger: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (useAppStore.getState().presenting || document.querySelector('dialog[open]')) return;
       const t = e.target as HTMLElement;
-      if (e.key === '/' && !['INPUT', 'TEXTAREA'].includes(t.tagName)) {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'Slash' && !t.closest('input, textarea, select, [contenteditable]')) {
         e.preventDefault();
         onTrigger();
       }

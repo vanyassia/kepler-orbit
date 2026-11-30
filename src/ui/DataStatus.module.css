@@ -1,8 +1,7 @@
 /*
  * Плашка источника данных в шапке: точка-индикатор с кольцом, название источника и состояние.
  * Цвет состояния задаётся одной переменной --c для каждого вида данных — от неё берут оттенок
- * точка, кольцо, слово состояния, рамка и подложка. Рамка и подложка тонированы и без наведения,
- * чтобы плашка не выглядела кнопкой рядом с «Показ» и «Выгрузка».
+ * точка, кольцо, слово состояния, рамка и подложка.
  */
 .status {
   --c: var(--text-2);
@@ -126,27 +125,73 @@
   }
 }
 
-/* Когда в шапке тесно — только точка, без рамки (порог согласован с TopBar.module.css).
-   Подпись прячется только с экрана: читалка по-прежнему слышит смену источника,
-   а мышью её видно во всплывающей подсказке */
+.root {
+  position: relative;
+  min-width: 0;
+}
+
+.root .status {
+  max-width: 100%;
+  touch-action: manipulation;
+}
+
+.root .status:hover,
+.root .status[aria-expanded='true'] {
+  border-color: var(--c);
+}
+
+.info {
+  display: none;
+  flex: none;
+}
+
+.details {
+  position: absolute;
+  z-index: 51;
+  right: 0;
+  top: calc(100% + 10px);
+  display: grid;
+  gap: var(--sp-1);
+  width: min(250px, calc(100vw - 64px));
+  padding: var(--sp-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-panel);
+  background: var(--bg-1);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.4);
+  color: var(--text-1);
+  font-size: var(--fs-caption);
+}
+
+.details strong {
+  color: var(--text-0);
+}
+
+.details time {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+
+.stale {
+  color: var(--warn);
+}
+
 @media (max-width: 1400px) {
-  .status {
-    position: relative;
+  .root {
     flex: none;
-    height: auto;
-    overflow: visible;
-    padding: 0;
-    border: 0;
-    background: none;
   }
-  .text {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+
+  .status {
+    justify-content: center;
+    height: 36px;
+    min-width: 38px;
+    padding: 0 7px;
+    gap: 5px;
   }
+  .text,
   .warn {
     display: none;
+  }
+  .info {
+    display: block;
   }
 }

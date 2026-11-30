@@ -43,7 +43,7 @@ beforeEach(() => resetFallbackCache());
 describe('Загрузка по номеру NORAD', () => {
   it('онлайн: данные CelesTrak, запись в кэш', async () => {
     const storage = new MemoryStorage();
-    const rec = await loadByNorad(25544, { fetchImpl: mockFetch(async () => new Response(issJson)), storage, now: NOW });
+    const rec = await loadByNorad(25544, { fetchImpl: mockFetch(async () => new Response(issJson), olderSnapshot), storage, now: NOW });
     expect(rec.source).toBe('online');
     expect(rec.elements.name).toBe('ISS (ZARYA)');
     expect(storage.map.size).toBe(1);
@@ -51,8 +51,8 @@ describe('Загрузка по номеру NORAD', () => {
 
   it('свежий кэш используется без запроса к сети (правило CelesTrak «не чаще раза в 2 ч»)', async () => {
     const storage = new MemoryStorage();
-    await loadByNorad(25544, { fetchImpl: mockFetch(async () => new Response(issJson)), storage, now: NOW });
-    const fetchImpl = mockFetch(async () => new Response(issJson));
+    await loadByNorad(25544, { fetchImpl: mockFetch(async () => new Response(issJson), olderSnapshot), storage, now: NOW });
+    const fetchImpl = mockFetch(async () => new Response(issJson), olderSnapshot);
     const rec = await loadByNorad(25544, { fetchImpl, storage, now: NOW + 60_000 });
     expect(rec.source).toBe('cache');
     expect(fetchImpl).not.toHaveBeenCalled();
@@ -60,7 +60,7 @@ describe('Загрузка по номеру NORAD', () => {
 
   it('нет сети, кэш устарел, в снимке элементы старше → устаревший кэш', async () => {
     const storage = new MemoryStorage();
-    await loadByNorad(25544, { fetchImpl: mockFetch(async () => new Response(issJson)), storage, now: NOW });
+    await loadByNorad(25544, { fetchImpl: mockFetch(async () => new Response(issJson), olderSnapshot), storage, now: NOW });
     const rec = await loadByNorad(25544, { fetchImpl: mockFetch(offline, olderSnapshot), storage, now: NOW + CACHE_TTL_MS + 1 });
     expect(rec.source).toBe('cache');
     expect(rec.fetchedAt).toBe(NOW);
@@ -68,7 +68,7 @@ describe('Загрузка по номеру NORAD', () => {
 
   it('нет сети, кэш устарел, в снимке элементы свежее → встроенный снимок', async () => {
     const storage = new MemoryStorage();
-    await loadByNorad(25544, { fetchImpl: mockFetch(async () => new Response(issJson)), storage, now: NOW });
+    await loadByNorad(25544, { fetchImpl: mockFetch(async () => new Response(issJson), olderSnapshot), storage, now: NOW });
     const rec = await loadByNorad(25544, { fetchImpl: mockFetch(offline, newerSnapshot), storage, now: NOW + CACHE_TTL_MS + 1 });
     expect(rec.source).toBe('fallback');
     expect(rec.elements.epochMs).toBe(Date.UTC(2026, 9, 30));
@@ -76,9 +76,27 @@ describe('Загрузка по номеру NORAD', () => {
 
   it('нет сети, кэш устарел, снимок недоступен → устаревший кэш', async () => {
     const storage = new MemoryStorage();
-    await loadByNorad(25544, { fetchImpl: mockFetch(async () => new Response(issJson)), storage, now: NOW });
+    await loadByNorad(25544, { fetchImpl: mockFetch(async () => new Response(issJson), olderSnapshot), storage, now: NOW });
     const rec = await loadByNorad(25544, { fetchImpl: (() => Promise.reject(new TypeError('Failed to fetch'))) as unknown as typeof fetch, storage, now: NOW + CACHE_TTL_MS + 1 });
     expect(rec.source).toBe('cache');
+  });
+
+  it('снимок появляется до ответа сети, сетевая запись с ранней эпохой его не заменяет', async () => {
+    vi.useFakeTimers();
+    try {
+      let respond!: (response: Response) => void;
+      const network = new Promise<Response>((resolve) => { respond = resolve; });
+      const provisional = vi.fn();
+      const pending = loadByNorad(25544, {
+        fetchImpl: mockFetch(() => network, newerSnapshot), storage: new MemoryStorage(), now: NOW,
+      }, provisional);
+      await vi.advanceTimersByTimeAsync(400);
+      expect(provisional).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ source: 'fallback' }));
+      respond(new Response(issJson));
+      expect(await pending).toBe(provisional.mock.calls[0][0]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('нет сети и кэша → встроенный снимок', async () => {

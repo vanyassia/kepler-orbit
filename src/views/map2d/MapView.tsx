@@ -1,4 +1,4 @@
-import { Crosshair, Maximize, Minus, Plus } from 'lucide-react';
+import { Crosshair, MapPin, Maximize, Minus, Plus } from 'lucide-react';
 import { select } from 'd3-selection';
 import 'd3-transition';
 import type { ZoomBehavior, ZoomTransform } from 'd3-zoom';
@@ -14,6 +14,7 @@ import { RAD } from '../../physics/constants';
 import { circleAround } from '../../physics/passes';
 import { passRadiusOf, passTargetOf, useAppStore } from '../../state/store';
 import { LayersMenu, RevsControl } from '../../ui/LayersMenu';
+import { PassPointDialog } from '../../ui/PassPointDialog';
 import { PassChip } from '../../ui/PassFinder';
 import { fmt, fmtLat, fmtLon } from '../../ui/format';
 import { labelTitle } from '../../ui/satelliteTitle';
@@ -75,23 +76,32 @@ export default function MapView() {
   const sizeRef = useRef({ w: 0, h: 0, dpr: 1 });
   const hoverRef = useRef<City | null>(null);
   const dirtyRef = useRef(true);
+  const scheduleRef = useRef<(() => void) | null>(null);
+  const redraw = () => {
+    dirtyRef.current = true;
+    scheduleRef.current?.();
+  };
   /** Пока пользователь сам не двигал карту, она подгоняется под панель (на телефоне — по высоте, к спутнику). */
   const autoFitRef = useRef(true);
   /** Шаг слежения за спутником (на телефоне и в узкой панели), вызывается из цикла кадров. */
   const followRef = useRef<((nowMs: number) => void) | null>(null);
   /** До этого момента слежение не вмешивается: идёт анимация «К спутнику». */
   const followHoldRef = useRef(0);
+  const [pointDialog, setPointDialog] = useState<{ lat: number; lon: number } | null>(null);
   const [borders, setBorders] = useState<BorderPaths | null>(null);
   const [trackLegend, setTrackLegend] = useState<ReturnType<typeof futureTrackLegend> | null>(null);
 
   const body = useAppStore((s) => s.body);
+  const hasOrbit = useAppStore((s) => !!s.orbit);
   const venusClouds = useAppStore((s) => s.layers.venusClouds && s.layers.imagery);
-  const surface = useProgressiveImage(SURFACE[body]);
+  const imagery = useAppStore((s) => s.layers.imagery);
+  const showNight = useAppStore((s) => s.layers.night);
+  const surface = useProgressiveImage(imagery && !venusClouds ? SURFACE[body] : []);
   const clouds = useProgressiveImage(body === 'venus' && venusClouds ? VENUS_CLOUDS : []);
   const movingClouds = body === 'venus' && venusClouds && clouds !== null;
   const day = movingClouds ? clouds : surface;
   // Ночные огни и границы государств — только у Земли
-  const night = useProgressiveImage(body === 'earth' ? NIGHT_LIGHTS : []);
+  const night = useProgressiveImage(body === 'earth' && imagery && showNight ? NIGHT_LIGHTS : []);
   const fineBordersRef = useRef(false);
   const fineLoadedRef = useRef(false);
   // Подробные границы; грубые не должны их перезаписать, если придут позже
@@ -112,45 +122,14 @@ export default function MapView() {
   useEffect(() => {
     if (body !== 'earth' || borders) return;
     loadBorders('coarse').then((b) => !fineLoadedRef.current && setBorders(b), () => {});
-    // На компьютере сразу следом — подробные (1:50 млн); на телефоне — только при приближении
-    if (!LIGHT_DEVICE) loadFineBorders();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [body, borders]);
 
-  // Цикл кадров живёт всё время, новые снимки и границы читает отсюда
+  // Готовность снимка и границ — повод перерисовать даже остановленную карту.
   const dataRef = useRef({ body, day, night, borders, movingClouds });
-  // Перерисовка при смене изображений/данных
   useEffect(() => {
     dataRef.current = { body, day, night, borders, movingClouds };
-    dirtyRef.current = true;
+    redraw();
   }, [body, day, night, borders, movingClouds]);
-  useEffect(
-    () =>
-      useAppStore.subscribe((s, p) => {
-        if (
-          s.body !== p.body ||
-          s.layers !== p.layers ||
-          s.orbit !== p.orbit ||
-          s.revsBack !== p.revsBack ||
-          s.revsForward !== p.revsForward ||
-          s.passTargets !== p.passTargets ||
-          s.passRadius !== p.passRadius
-        )
-          dirtyRef.current = true;
-      }),
-    [],
-  );
-
-  // Картинка для выгрузки: холст карты хранит последний кадр, его можно копировать в любой момент
-  useEffect(
-    () =>
-      registerSnapshot('map', {
-        // Пока холст не получил размер панели, карты на нём ещё нет
-        canvas: () => (useAppStore.getState().view === '3d' || sizeRef.current.w === 0 ? null : canvasRef.current),
-        background: '#081120',
-      }),
-    [],
-  );
 
   // Высота легенды и строки источников (легенда скрыта на узких экранах — тогда 0)
   useEffect(() => {
@@ -159,7 +138,7 @@ export default function MapView() {
       const next = h > 0 ? h + 16 : 0;
       if (next !== bottomInsetRef.current) {
         bottomInsetRef.current = next;
-        dirtyRef.current = true;
+        redraw();
       }
     };
     measure();
@@ -178,9 +157,10 @@ export default function MapView() {
       .on('zoom', (e: { transform: ZoomTransform; sourceEvent: unknown }) => {
         transformRef.current = e.transform;
         if (e.sourceEvent) autoFitRef.current = false; // карту двигали пальцем, колесом или мышью
-        dirtyRef.current = true;
+        redraw();
         // При приближении — подробные границы (1:50 млн), один раз
-        if (e.transform.k >= 2) loadFineBorders();
+        const { w, h } = sizeRef.current;
+        if (useAppStore.getState().body === 'earth' && e.transform.k >= 2 && baseFit(w, h).s0 * e.transform.k * WORLD_W >= 1800) loadFineBorders();
       });
     zoomRef.current = z;
     const applyExtent = () => {
@@ -275,7 +255,7 @@ export default function MapView() {
       applyExtent();
       // Ограничить сдвиг после изменения размера (или заново подогнать, если карту ещё не трогали)
       select(canvas).call(z.transform, clamp(autoFitRef.current ? fitted() : transformRef.current));
-      dirtyRef.current = true;
+      redraw();
     });
     ro.observe(wrap);
     select(canvas).call(z).on('dblclick.zoom', null);
@@ -299,6 +279,7 @@ export default function MapView() {
     const base = document.createElement('canvas');
     const lines = document.createElement('canvas');
     let staticKey = '';
+    let lastBorders: BorderPaths | null = null;
     let baseShift: number | null = null;
     const trackCache = new TrackCache();
     let revs: Revolutions | null = null;
@@ -323,9 +304,10 @@ export default function MapView() {
     let passZone: PassZone | null = null;
     let passKey = '';
     let raf = 0;
+    let unregisterSnapshot: (() => void) | undefined;
 
     const frame = () => {
-      raf = requestAnimationFrame(frame);
+      raf = 0;
       const st = useAppStore.getState();
       const { w, h, dpr } = sizeRef.current;
       if (w === 0 || h === 0 || st.view === '3d') return;
@@ -357,22 +339,22 @@ export default function MapView() {
       const movingClouds = matchesBody && data.movingClouds;
       // Ширина всей карты на экране в пикселях: под неё подбираются копии снимков
       const worldPx = 360 * view.s * dpr;
-      const redraw = () => {
-        dirtyRef.current = true;
-      };
       if (day && imagery) ensureFullImage(day, worldPx, redraw);
       if (night && imagery && st.layers.night) ensureFullImage(night, worldPx, redraw);
       const daySource = day && pickLevel(day.levels, worldPx);
       const nightSource = night && pickLevel(night.levels, worldPx);
 
       const nextStaticKey = `${canvas.width}x${canvas.height}|${view.s}|${view.ox}|${view.oy}|${imagery}|${grid}|${bordersOn}|${earth}|${!!borders}`;
-      const staticChanged = nextStaticKey !== staticKey;
+      const staticChanged = nextStaticKey !== staticKey || borders !== lastBorders;
       const scene = { view, layers: st.layers, day: daySource, borders: earth ? borders : null };
       if (staticChanged) {
         staticKey = nextStaticKey;
-        lines.width = canvas.width;
-        lines.height = canvas.height;
-        renderLines(lines.getContext('2d')!, scene);
+        lastBorders = borders;
+        if (lines.width !== canvas.width) lines.width = canvas.width;
+        if (lines.height !== canvas.height) lines.height = canvas.height;
+        const lineCtx = lines.getContext('2d')!;
+        lineCtx.clearRect(0, 0, lines.width, lines.height);
+        renderLines(lineCtx, scene);
       }
 
       const cloudShift = imagery && movingClouds ? venusCloudShift(st.simTime) : null;
@@ -504,9 +486,29 @@ export default function MapView() {
         hoverCity: hoverRef.current,
         passZone,
       });
+      // Первый кадр уже готов, можно выгружать карту и записывать видео.
+      unregisterSnapshot ??= registerSnapshot('map', {
+        canvas: () => useAppStore.getState().view === '3d' ? null : canvas,
+        background: '#081120',
+      });
     };
-    raf = requestAnimationFrame(frame);
+    const schedule = () => {
+      if (!raf && useAppStore.getState().view !== '3d') raf = requestAnimationFrame(frame);
+    };
+    scheduleRef.current = schedule;
+    const unsubscribe = useAppStore.subscribe((s, p) => {
+      if (
+        s.view !== p.view || s.body !== p.body || s.layers !== p.layers || s.orbit !== p.orbit ||
+        s.revsBack !== p.revsBack || s.revsForward !== p.revsForward ||
+        s.passTargets !== p.passTargets || s.passRadius !== p.passRadius || s.anchorSim !== p.anchorSim || s.playing !== p.playing
+      ) redraw();
+      else if (s.simTime !== p.simTime) schedule();
+    });
+    schedule();
     return () => {
+      scheduleRef.current = null;
+      unsubscribe();
+      unregisterSnapshot?.();
       cancelAnimationFrame(raf);
       for (const offscreen of [lights, lightsScaled, base, lines, masks.dark, masks.lights]) {
         offscreen.width = 0;
@@ -531,7 +533,7 @@ export default function MapView() {
     const best = nearestCity(view, sx, sy, 10);
     if (best !== hoverRef.current) {
       hoverRef.current = best;
-      dirtyRef.current = true;
+      redraw();
     }
   };
 
@@ -553,6 +555,20 @@ export default function MapView() {
     st.setPassTarget(city ? { name: city.name, lat: city.lat, lon: city.lon } : { name: null, lat: Math.round(lat * 1e4) / 1e4, lon: Math.round(lon * 1e4) / 1e4 });
   };
 
+  const centerPoint = () => {
+    const { w, h } = sizeRef.current;
+    const t = transformRef.current;
+    const { s0, ox0, oy0 } = baseFit(w, h);
+    const [lon, lat] = toWorldLonLat({ s: s0 * t.k, ox: t.x + t.k * ox0, oy: t.y + t.k * oy0 } as View, w / 2, h / 2);
+    return { lat: Math.round(lat * 1e4) / 1e4, lon: Math.round(lon * 1e4) / 1e4 };
+  };
+
+  const chooseCenter = () => {
+    const st = useAppStore.getState();
+    if (st.presenting || !st.orbit) return;
+    st.setPassTarget({ name: null, ...centerPoint() });
+  };
+
   const zoomBy = (factor: number) => {
     autoFitRef.current = false;
     const canvas = canvasRef.current!;
@@ -566,12 +582,14 @@ export default function MapView() {
     const STEP = 80; // px экрана за нажатие
     const pan: Record<string, [number, number]> = { ArrowLeft: [STEP, 0], ArrowRight: [-STEP, 0], ArrowUp: [0, STEP], ArrowDown: [0, -STEP] };
     if (pan[e.key]) {
+      autoFitRef.current = false;
       const [dx, dy] = pan[e.key];
       // Без анимации: при быстрых повторных нажатиях переходы d3 прерывали бы друг друга и сдвиг терялся
       select(e.currentTarget).call(z.translateBy, dx / k, dy / k);
     } else if (e.key === '+' || e.key === '=') zoomBy(1.6);
     else if (e.key === '-' || e.key === '−') zoomBy(1 / 1.6);
     else if (e.key === '0') resetZoom();
+    else if (e.key === 'Enter') chooseCenter();
     else return;
     e.preventDefault();
   };
@@ -610,12 +628,12 @@ export default function MapView() {
         onPointerMove={onPointerMove}
         onPointerLeave={() => {
           hoverRef.current = null;
-          dirtyRef.current = true;
+          redraw();
           if (coordsRef.current) coordsRef.current.textContent = '';
         }}
         role="application"
         aria-roledescription="карта"
-        aria-label="Карта с трассой спутника. Стрелки — сдвиг, плюс и минус — масштаб, ноль — вся карта"
+        aria-label="Карта с трассой спутника. Стрелки — сдвиг, плюс и минус — масштаб, ноль — вся карта, Enter — выбрать точку в центре"
         tabIndex={0}
         onKeyDown={onKeyDown}
       />
@@ -635,12 +653,17 @@ export default function MapView() {
           }
         >
           <MapRevsControl />
+          <Legend inMenu trackLegend={trackLegend} />
         </LayersMenu>
+        <button type="button" className={styles.choosePoint} onClick={() => setPointDialog(centerPoint())}
+          aria-label="Выбрать точку" title="Выбрать точку для поиска пролётов" aria-haspopup="dialog" disabled={!hasOrbit}>
+          <MapPin size={16} aria-hidden="true" />
+        </button>
         <div className={styles.zoom}>
-          <button type="button" className={styles.zoomStep} onClick={() => zoomBy(1.6)} aria-label="Приблизить" title="Приблизить">
+          <button type="button" onClick={() => zoomBy(1.6)} aria-label="Приблизить" title="Приблизить">
             <Plus size={16} />
           </button>
-          <button type="button" className={styles.zoomStep} onClick={() => zoomBy(1 / 1.6)} aria-label="Отдалить" title="Отдалить">
+          <button type="button" onClick={() => zoomBy(1 / 1.6)} aria-label="Отдалить" title="Отдалить">
             <Minus size={16} />
           </button>
           <button type="button" onClick={centerOnSatellite} aria-label="К спутнику" title="К спутнику">
@@ -651,6 +674,7 @@ export default function MapView() {
           </button>
         </div>
       </div>
+      {pointDialog && <PassPointDialog center={pointDialog} onClose={() => setPointDialog(null)} />}
       <Legend listRef={legendRef} trackLegend={trackLegend} />
       <div className={styles.footer} ref={footerRef}>
         <span ref={coordsRef} className={`${styles.coords} num`} data-chrome="" />
@@ -666,7 +690,7 @@ function MapRevsControl() {
 }
 
 /** Условные обозначения: цвета витков (сколько показано вперёд), прочие значки. */
-function Legend({ listRef, trackLegend }: { listRef: React.Ref<HTMLUListElement>; trackLegend: ReturnType<typeof futureTrackLegend> | null }) {
+function Legend({ listRef, inMenu, trackLegend }: { listRef?: React.Ref<HTMLUListElement>; inMenu?: boolean; trackLegend: ReturnType<typeof futureTrackLegend> | null }) {
   const forward = trackLegend?.forward ?? 0;
   const revs = Array.from({ length: Math.min(forward, 3) }, (_, k) => k + 1);
   const line = (color: string, dashed: boolean, opacity = 1) => (
@@ -675,27 +699,28 @@ function Legend({ listRef, trackLegend }: { listRef: React.Ref<HTMLUListElement>
     </svg>
   );
   return (
-    <ul ref={listRef} className={styles.legend} aria-label="Условные обозначения">
+    <ul ref={listRef} className={`${styles.legend} ${inMenu ? styles.menuLegend : styles.mapLegend}`} aria-label="Условные обозначения">
+      {inMenu && <li className={styles.legendTitle}>Условные обозначения</li>}
       <li>
         {line(revolutionColor(-1), false)}
-        прошедшие
+        Прошедшие витки
       </li>
       {trackLegend?.current && (
         <li>
           {line(revolutionColor(0), true)}
-          текущий виток
+          Текущий виток
         </li>
       )}
       {revs.map((k) => (
         <li key={k}>
           {line(revolutionColor(k), true)}
-          {`+${k}`}
+          {`Виток +${k}`}
         </li>
       ))}
       {forward >= 4 && (
         <li>
           {line(revolutionColor(4), true)}
-          {forward === 4 ? '+4' : `+4…+${forward}`}
+          {forward === 4 ? 'Виток +4' : `Витки +4…+${forward}`}
         </li>
       )}
       <li>

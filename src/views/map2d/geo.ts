@@ -24,11 +24,6 @@ export function toPath2D(object: GeoPermissibleObjects): Path2D {
   return p;
 }
 
-/** Рисование геообъекта прямо в контекст (для часто меняющихся контуров). */
-export function tracePath(ctx: CanvasRenderingContext2D, object: GeoPermissibleObjects): void {
-  geoPath(projection, ctx)(object);
-}
-
 export interface BorderPaths {
   /** Границы между государствами. */
   borders: Path2D;

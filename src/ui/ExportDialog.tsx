@@ -1,5 +1,5 @@
 import { Check, Copy, Download, Share, Video, X } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { isCustomId } from '../data/custom';
 import type { ColumnGroup, ExportFormat, ExportMeta } from '../data/exportData';
 import {
@@ -24,7 +24,7 @@ import { useAppStore } from '../state/store';
 import { surfaceCredit } from '../views/assets';
 import type { SnapshotKind } from '../views/snapshot';
 import { canRecordVideo, startRecording, useRecorder } from '../views/recorder';
-import { canSnapshot, canvasToPng, captureView } from '../views/snapshot';
+import { canSnapshot, canvasToPng, captureView, subscribeSnapshots } from '../views/snapshot';
 import { trackSpan } from '../views/trackCache';
 import { SOURCE_LABELS } from './DataStatus';
 import { canShareFile, copyText, downloadBlob, shareFile } from './download';
@@ -237,7 +237,7 @@ function ExportForm({ orbit, onClose }: { orbit: PreparedOrbit; onClose: () => v
       if (action === 'copy') {
         // Для вставки в ячейки таблицы — столбцы через табуляцию
         const text = prefs.tab === 'track' ? tableToText(buildTrackTable(orbit, trackOpts), prefs.format === 'json' ? 'json' : 'tsv', meta) : elementsToText(orbit, prefs.format === 'json' ? 'json' : 'tsv', meta, tle);
-        flash((await copyText(text)) ? 'Скопировано — вставьте в таблицу' : 'Браузер не дал доступ к буферу обмена');
+        flash((await copyText(text)) ? (prefs.format === 'json' ? 'JSON скопирован' : 'Скопировано. Вставьте в таблицу') : 'Браузер не дал доступ к буферу обмена');
         return;
       }
       if (action === 'download') await new Promise((resolve) => setTimeout(resolve, 16));
@@ -271,8 +271,10 @@ function ExportForm({ orbit, onClose }: { orbit: PreparedOrbit; onClose: () => v
   };
 
   // Картинка: какие виды сейчас на экране
-  const mapShown = view !== '3d' && canSnapshot('map');
-  const globeShown = view !== '2d' && canSnapshot('globe');
+  const mapReady = useSyncExternalStore(subscribeSnapshots, () => canSnapshot('map'));
+  const globeReady = useSyncExternalStore(subscribeSnapshots, () => canSnapshot('globe'));
+  const mapShown = view !== '3d' && mapReady;
+  const globeShown = view !== '2d' && globeReady;
   const imageKind: SnapshotKind | null = prefs.image === 'globe' ? (globeShown ? 'globe' : mapShown ? 'map' : null) : mapShown ? 'map' : globeShown ? 'globe' : null;
   useEffect(() => {
     if (imageKind && imageKind !== prefs.image) update({ image: imageKind });
@@ -445,7 +447,15 @@ function ExportForm({ orbit, onClose }: { orbit: PreparedOrbit; onClose: () => v
         )}
 
         {isText && (
-          <div className={styles.preview} aria-label="Образец">
+          <div className={styles.preview} role="region" tabIndex={0} aria-label="Образец выгрузки"
+            onKeyDown={(e) => {
+              if (e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+              const preview = e.currentTarget;
+              if (preview.scrollWidth <= preview.clientWidth) return;
+              e.preventDefault();
+              preview.scrollLeft += e.key === 'ArrowRight' ? 48 : -48;
+            }}
+          >
             <pre>{previewText(prefs.tab === 'track' ? (preview ? tableToText(preview, prefs.format === 'excel' ? 'tsv' : prefs.format, meta) : '') : elementsToText(orbit, prefs.format === 'excel' ? 'tsv' : prefs.format, meta, tle), prefs.format)}</pre>
           </div>
         )}
@@ -499,8 +509,8 @@ function ExportForm({ orbit, onClose }: { orbit: PreparedOrbit; onClose: () => v
             {busy ? 'Готовим файл…' : notice}
           </span>
           {isText && (
-            <button type="button" className={`${base.secondary} ${styles.btn}`} onClick={() => void run('copy')} disabled={disabled} title="Столбцы через табуляцию — вставляются прямо в ячейки Excel, Numbers, Google Таблиц">
-              {notice?.startsWith('Скопировано') ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />} Скопировать
+            <button type="button" className={`${base.secondary} ${styles.btn}`} onClick={() => void run('copy')} disabled={disabled} title={prefs.format === 'json' ? undefined : 'Столбцы через табуляцию — вставляются прямо в ячейки Excel, Numbers, Google Таблиц'}>
+              {(notice?.startsWith('Скопировано') || notice === 'JSON скопирован') ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />} {prefs.format === 'json' ? 'Скопировать JSON' : 'Скопировать'}
             </button>
           )}
           {prefs.tab === 'video' ? (

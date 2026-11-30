@@ -4,7 +4,9 @@
 set -e
 cd "$(dirname "$0")/.."
 REMOTE=$(git remote get-url origin)
+npm test
 npm run build
+npm run test:browser
 touch dist/.nojekyll
 cd dist
 rm -rf .git

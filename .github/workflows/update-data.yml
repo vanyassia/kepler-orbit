@@ -1,7 +1,4 @@
-# Ежедневное обновление данных: снимок элементов спутников Земли (CelesTrak) и спутников Луны и Марса
-# (JPL Horizons), проверка тестами и выкладка сайта. Без этого встроенные снимки устаревают:
-# у Horizons нет CORS, браузер не может запросить его сам, а CelesTrak может быть недоступен.
-# Запуск вручную: вкладка Actions → «Обновление данных» → Run workflow.
+# Обновление снимков CelesTrak и JPL Horizons, проверка и выкладка сайта.
 name: Обновление данных
 
 on:
@@ -10,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: update-data
@@ -20,10 +17,14 @@ jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 24
           cache: npm
@@ -39,25 +40,56 @@ jobs:
       - name: Проверка модели на свежих данных
         run: npm test
 
-      - name: Сохранить снимки в репозитории
-        id: save
+      - name: Проверить изменения снимков
+        id: diff
         run: |
           git add public/data
           if git diff --cached --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
-          git -c user.name="github-actions[bot]" -c user.email="41898341+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "Данные: свежие элементы орбит"
-          git push -q
-          echo "changed=true" >> "$GITHUB_OUTPUT"
 
-      - name: Выложить сайт
-        if: steps.save.outputs.changed == 'true'
+      - name: Проверить сборку в браузерах
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          npm run build
+          npx playwright install --with-deps chromium webkit
+          npm run test:browser
+          tar -czf release.tar.gz public/data dist
+
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        if: steps.diff.outputs.changed == 'true'
+        with:
+          name: checked-release
+          path: release.tar.gz
+          retention-days: 1
+
+  publish:
+    needs: update
+    if: needs.update.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: checked-release
+
+      - name: Сохранить снимки и выложить проверенную сборку
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          npm run build
+          tar -xzf release.tar.gz
+          git add public/data
+          git -c user.name="github-actions[bot]" -c user.email="41898341+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Данные: свежие элементы орбит"
+          git push -q origin HEAD:main
           touch dist/.nojekyll
           cd dist
           git init -q -b gh-pages

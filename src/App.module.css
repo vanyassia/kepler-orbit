@@ -19,6 +19,7 @@
 }
 
 .main {
+  container: workarea / size;
   grid-area: main;
   position: relative;
   min-width: 0;
