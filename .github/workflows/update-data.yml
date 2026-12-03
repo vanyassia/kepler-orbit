@@ -32,11 +32,29 @@ jobs:
 
       - run: npm ci
 
-      - name: Свежие элементы орбит
+      - name: Элементы орбит из JPL Horizons
+        id: orbiters
+        continue-on-error: true
+        run: npm run update:orbiters
+
+      - name: Элементы земных спутников из CelesTrak
+        id: fallback
+        continue-on-error: true
+        run: npm run update:fallback
+
+      - name: Каталог статусов CelesTrak
+        id: statuses
+        continue-on-error: true
+        run: npm run update:statuses
+
+      - name: Проверить результат обновления источников
+        if: >-
+          steps.orbiters.outcome == 'failure' &&
+          steps.fallback.outcome == 'failure' &&
+          steps.statuses.outcome == 'failure'
         run: |
-          npm run update:fallback
-          npm run update:orbiters
-          npm run update:statuses || echo "::warning::Каталог статусов CelesTrak не обновился, оставлен прежний снимок"
+          echo "::error::Все источники орбитальных данных завершились с ошибкой"
+          exit 1
 
       - name: Проверка модели на свежих данных
         run: npm test
