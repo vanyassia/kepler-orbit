@@ -11,6 +11,15 @@ import styles from './SatelliteSearch.module.css';
 import { CustomOrbitDialog } from './CustomOrbitDialog';
 import { TleDialog } from './TleDialog';
 
+const EXAMPLES = {
+  earth: 'МКС, Метеор, HST, 25544…',
+  moon: 'LRO, Danuri…',
+  mars: 'MRO, TGO, Hope…',
+  venus: 'Venus Express, Акацуки…',
+  saturn: 'Энцелад, Титан…',
+  mercury: 'MESSENGER…',
+};
+
 type Popular = { kind: 'popular'; noradId: number; title: string; note: string; group?: string };
 type Item = Popular | { kind: 'result'; record: SatelliteRecord };
 
@@ -139,7 +148,7 @@ export function SatelliteSearch({ className }: { className?: string }) {
           name="satellite"
           enterKeyHint="search"
           value={query}
-          placeholder="Поиск"
+          placeholder={EXAMPLES[body]}
           onChange={(e) => {
             setQuery(e.target.value);
             setActive(0);
@@ -151,18 +160,19 @@ export function SatelliteSearch({ className }: { className?: string }) {
           role="combobox"
           aria-expanded={open}
           aria-controls={open ? listId : undefined}
-          aria-keyshortcuts="Alt+/"
+          aria-keyshortcuts={'Alt+/ \\'}
           aria-activedescendant={open && items[active] ? `${listId}-${active}` : undefined}
           aria-autocomplete="list"
           autoComplete="off"
           spellCheck={false}
         />
-        {!query && <span className={styles.hint} aria-hidden="true">Поиск спутника</span>}
+        {!query && <span className={styles.hint} aria-hidden="true">Поиск</span>}
         <kbd className={styles.kbd} aria-hidden="true">Alt+/</kbd>
       </label>
 
       {open && (
         <div className={styles.dropdown}>
+          {!needle && earth && <div className={`${styles.heading} ${styles.examples}`}>Название или номер NORAD · 25544</div>}
           {(needle || !earth) && (
             <div className={styles.heading}>{needle ? `Найдено: ${items.length}` : `Спутники: ${BODIES[body].name}, данные JPL Horizons`}</div>
           )}
@@ -243,13 +253,14 @@ export function SatelliteSearch({ className }: { className?: string }) {
   );
 }
 
-/** Сочетание Alt+/ переводит фокус в поиск. */
+/** Фокус в поиск по Alt+/ или обратной косой черте. */
 function SlashShortcut({ onTrigger }: { onTrigger: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (useAppStore.getState().presenting || document.querySelector('dialog[open]')) return;
       const t = e.target as HTMLElement;
-      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'Slash' && !t.closest('input, textarea, select, [contenteditable]')) {
+      const shortcut = e.altKey ? e.code === 'Slash' : e.key === '\\';
+      if (shortcut && !e.ctrlKey && !e.metaKey && !e.shiftKey && !t.closest('input, textarea, select, [contenteditable]')) {
         e.preventDefault();
         onTrigger();
       }

@@ -1,10 +1,11 @@
-import { Activity, ChevronDown, Download, History, Orbit, Plus, Presentation, Star, X } from 'lucide-react';
+import { Activity, ChevronDown, Download, History, Orbit, PanelLeftClose, Plus, Satellite, Presentation, Star, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SatelliteRecord } from '../data/celestrak';
 import { customToRecord } from '../data/custom';
 import { historicById } from '../data/historicOrbiters';
 import { archiveWindow, ORBITERS } from '../data/orbiters';
 import { photoFor } from '../data/photos';
+import { POPULAR_GROUPS, POPULAR_SATELLITES } from '../data/popular';
 import { catalogSatelliteStatus, loadSatelliteStatuses, localSatelliteStatus, type SatelliteStatus, type SatelliteStatusCatalog } from '../data/satelliteStatus';
 import { BODIES } from '../physics/bodies';
 import { useThrottledSimTime } from '../hooks/useSimClock';
@@ -79,7 +80,7 @@ export function Sidebar() {
     const back = active instanceof HTMLElement && active !== document.body && !aside.contains(active) ? active : null;
     if (!aside.contains(document.activeElement)) aside.focus({ preventScroll: true });
     return () => {
-      const toggle = document.querySelector<HTMLElement>('[aria-controls="sidebar"]');
+      const toggle = document.getElementById('sidebar-toggle');
       // Фокус возвращаем, только если он остался в панели или потерялся (панель закрыли с клавиатуры)
       const lost = !document.activeElement || document.activeElement === document.body || aside.contains(document.activeElement);
       if (lost) (back?.isConnected ? back : toggle)?.focus({ preventScroll: true });
@@ -99,19 +100,31 @@ export function Sidebar() {
       tabIndex={modal ? -1 : undefined}
     >
       <SheetHandle expanded className={styles.handle} />
-      <button type="button" className={styles.close} onClick={() => setOpen(false)} aria-label="Закрыть панель">
-        <X size={18} />
+      <button
+        id="sidebar-close"
+        type="button"
+        className={styles.close}
+        onClick={() => {
+          setOpen(false);
+          if (!drawer) requestAnimationFrame(() => document.getElementById('sidebar-toggle')?.focus());
+        }}
+        aria-label={drawer ? 'Закрыть панель' : 'Параметры спутника'}
+        aria-expanded={open}
+        aria-controls="sidebar"
+        title="Свернуть панель"
+      >
+        {drawer ? <X size={18} /> : <PanelLeftClose size={18} />}
       </button>
       <SatelliteCard />
       {/* У своего спутника ползунки — первым разделом: так нагляднее, как они меняют всё ниже */}
       <OrbitTuner />
       <Telemetry />
-      <OrbitCharts />
-      <OrbitElements />
       <TelemetryDetails />
+      <OrbitCharts />
+      <QuickPicks />
+      <OrbitElements />
       <PassFinder />
       <FormulaSteps />
-      <QuickPicks />
     </aside>
   );
 }
@@ -159,6 +172,9 @@ function SatelliteCard() {
           </div>
         </div>
         {photo && <PhotoThumb photo={photo} title={title} />}
+      </div>
+      <div className={styles.epoch}>
+        Эпоха элементов <time dateTime={new Date(el.epochMs).toISOString()}>{fmtDateTime(el.epochMs)} UTC</time>
       </div>
       <div className={styles.cardActions}>
         <button type="button" className={styles.exportBtn} onClick={() => setExportOpen(true)}>
@@ -216,31 +232,54 @@ function SatelliteStatusLine({ record }: { record: SatelliteRecord }) {
   );
 }
 
+type QuickPick = { noradId: number; title: string; note: string };
+
 function QuickPicks() {
   const current = useAppStore((s) => s.record?.elements.noradId);
+  const pending = useAppStore((s) => s.pendingNorad);
+  const loadNorad = useAppStore((s) => s.loadNorad);
   const body = useAppStore((s) => s.body);
   const customSats = useAppStore((s) => s.customSats);
   const favorites = useAppStore((s) => s.favorites);
+  const saved = favorites.filter((f) => f.body === body);
   const setRecord = useAppStore((s) => s.setRecord);
-  const loadNorad = useAppStore((s) => s.loadNorad);
   const removeCustom = useAppStore((s) => s.removeCustom);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const earth = body === 'earth';
   const mine = customSats.filter((c) => c.body === body);
-  const saved = favorites.filter((f) => f.body === body);
+  // У Земли показываем короткий список, у остальных тел — все аппараты из снимка JPL Horizons.
+  // Выбранный спутник не из короткого списка остаётся виден среди кнопок.
+  const picks: QuickPick[] = earth
+    ? POPULAR_SATELLITES.filter((p) => p.featured || p.noradId === current)
+    : ORBITERS.filter((o) => o.body === body).map((o) => ({ noradId: o.naifId, title: o.title, note: o.note }));
+  const chip = (p: QuickPick) => (
+    <button
+      key={p.noradId}
+      type="button"
+      className={styles.chip}
+      aria-pressed={current === p.noradId}
+      data-pending={pending === p.noradId || undefined}
+      title={p.note}
+      onClick={() => void loadNorad(p.noradId, body)}
+    >
+      {p.title}
+    </button>
+  );
+  const expanded = earth && showAll;
   return (
-    <section className={styles.section} aria-label="Быстрый выбор">
+    <details className={styles.details} open>
+      <summary><Satellite size={17} />Быстрый выбор<ChevronDown size={16} /></summary>
       {saved.length > 0 && (
         <>
-          <h2 className={styles.pickGroupLabel}>Избранные спутники</h2>
+          <h3 className={styles.pickGroupLabel}>Избранные спутники</h3>
           <div className={styles.chips}>
-            {saved.map((f) => (
-              <button key={f.id} type="button" className={styles.chip} aria-pressed={current === f.id}
-                onClick={() => void loadNorad(f.id, body)}>{f.title}</button>
-            ))}
+            {saved.map((f) => chip({ noradId: f.id, title: f.title, note: f.title }))}
           </div>
         </>
       )}
       <div className={styles.chips}>
+        {!expanded && picks.filter((p) => !saved.some((f) => f.id === p.noradId)).map(chip)}
         {/* Свои спутники этого тела: выбор и удаление */}
         {mine.map((c) => (
           <span key={c.id} className={styles.customChip} data-current={current === c.id || undefined}>
@@ -252,12 +291,25 @@ function QuickPicks() {
             </button>
           </span>
         ))}
+        {earth && (
+          <button type="button" className={`${styles.chip} ${styles.moreChip}`} aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
+            {showAll ? 'Свернуть список' : `Все спутники: ${POPULAR_SATELLITES.length}`}
+          </button>
+        )}
         <button type="button" className={`${styles.chip} ${styles.addChip}`} onClick={() => setDialogOpen(true)}>
           <Plus size={13} aria-hidden="true" /> Создать свой спутник
         </button>
       </div>
+      {/* Группы — под кнопками: «Свернуть список» остаётся рядом, а не в конце длинного списка */}
+      {expanded &&
+        POPULAR_GROUPS.map((g) => (
+          <div key={g.label} className={styles.pickGroup}>
+            <h3 className={styles.pickGroupLabel}>{g.label}</h3>
+            <div className={styles.chips}>{g.satellites.map(chip)}</div>
+          </div>
+        ))}
       <CustomOrbitDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
-    </section>
+    </details>
   );
 }
 
@@ -269,7 +321,7 @@ function Telemetry() {
   return (
     <section className={styles.section}>
       <h2 className="visually-hidden">Текущее положение</h2>
-      <div className={styles.bigGrid}>
+      <div className={styles.bigGrid} data-long={orbit.hApogee >= 99_999.95 || undefined}>
         <Big label="Высота h" value={fmt(s.h, 1)} unit="км" />
         <Big label="Скорость V" value={fmt(s.V, 3)} unit="км/с" />
         <Big label="Широта φ" value={fmtLat(s.lat * RAD, 2)} />
@@ -281,11 +333,11 @@ function Telemetry() {
 }
 
 function TelemetryDetails() {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const orbit = useAppStore((s) => s.orbit);
   if (!orbit) return null;
   return (
-    <details className={styles.details} onToggle={(e) => setExpanded(e.currentTarget.open)}>
+    <details className={styles.details} open={expanded} onToggle={(e) => setExpanded(e.currentTarget.open)}>
       <summary><Activity size={17} />Параметры движения<ChevronDown size={16} /></summary>
       {expanded && <MotionRows />}
     </details>
@@ -367,10 +419,6 @@ function OrbitElements() {
             <dd className="num">{el.cosparId}</dd>
           </div>
         )}
-        <div className={styles.wide}>
-          <dt>Эпоха элементов, UTC</dt>
-          <dd className="num">{fmtDateTime(el.epochMs)}</dd>
-        </div>
       </dl>
     </details>
   );
@@ -385,7 +433,7 @@ function Big({ label, value, unit: unitProp }: { label: string; value: string; u
     <div className={styles.big}>
       <div className={styles.bigLabel}><CapsLabel text={label} /></div>
       <div className={styles.bigValue}>
-        <span className={styles.bigNum} data-long={num.length > 6 || undefined}>{num}</span>
+        <span className={styles.bigNum}>{num}</span>
         {unit && <span className={styles.bigUnit}>{'\u00a0' + unit}</span>}
       </div>
     </div>

@@ -1,7 +1,24 @@
 import { perigeeBefore } from '../physics/orbitProfile';
 import { ascendingNodeTimes, type PreparedOrbit } from '../physics/propagate';
+import { fmtDuration, revsLabel } from './format';
 
 export const HOUR = 3_600_000;
+
+/** Обычный обзор — сутки в обе стороны. На длинной орбите помещаем по витку с каждой стороны. */
+export function timeScales(periodSeconds?: number) {
+  const fixed = [1, 3, 12, 48].map((hours) => ({
+    id: String(hours), span: hours * HOUR, label: `${hours} ч`, description: `${hours} ч`,
+  }));
+  const revolutions = periodSeconds ? [1, 2, 4].map((count) => ({
+    id: `rev-${count}`,
+    span: Math.round(periodSeconds * count * 1000),
+    label: revsLabel(count),
+    description: `${revsLabel(count)} · ${fmtDuration(periodSeconds * count)}`,
+  })) : [];
+  const options = [...fixed, ...revolutions];
+  const initial = periodSeconds && periodSeconds > 86400 ? 'rev-2' : '48';
+  return { options, initial };
+}
 
 export function timeWindow(center: number, span: number, min = -Infinity, max = Infinity) {
   const start = Math.max(min, Math.min(center - span / 2, max - span));
@@ -30,7 +47,7 @@ export function orbitMarks(orbit: PreparedOrbit, start: number, end: number, wid
   const nodes = ascendingNodeTimes(orbit, start, end);
   const every = Math.max(1, Math.ceil(nodes.length * 10 / Math.max(width, 1)));
   const marks: Mark[] = nodes.filter((_, k) => k % every === 0).map((time) => ({ time, kind: 'node' }));
-  if (orbit.e > 0 && period * width / (end - start) >= 55) {
+  if (orbit.e > 0 && period * width / (end - start) >= 20) {
     const first = perigeeBefore(orbit, start);
     for (let k = 0; first + k * period / 2 <= end; k++) {
       const time = first + k * period / 2;

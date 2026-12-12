@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { prepareOrbit, propagate } from '../../physics/propagate';
-import { HOUR, orbitMarks, timeTicks, timeWindow } from '../timelineScale';
+import { HOUR, orbitMarks, timeScales, timeTicks, timeWindow } from '../timelineScale';
 
 const orbit = prepareOrbit({
   name: 'Пробный', noradId: 1, epochMs: Date.UTC(2026, 11, 12),
@@ -9,6 +9,24 @@ const orbit = prepareOrbit({
 });
 
 describe('Шкала времени', () => {
+  it.each([
+    ['МКС', 92.5 * 60, 48 * HOUR],
+    ['Молния', 12 * 3600, 48 * HOUR],
+    ['Геостационарная орбита', 86164, 48 * HOUR],
+    ['Луна', 27.3 * 86400, 54.6 * 24 * HOUR],
+  ] as const)('%s — обзор не короче двух суток и двух витков', (_, period, expected) => {
+    const { initial, options } = timeScales(period);
+    expect(options.find((s) => s.id === initial)?.span).toBe(Math.round(expected));
+    for (const n of [1, 2, 4]) {
+      expect(options.find((s) => s.id === `rev-${n}`)?.span).toBe(Math.round(period * n * 1000));
+    }
+    expect(options.find((s) => s.id === '48')?.span).toBe(48 * HOUR);
+  });
+
+  it('до загрузки элементов оставляет только обычные интервалы', () => {
+    expect(timeScales().options.map((s) => s.id)).toEqual(['1', '3', '12', '48']);
+  });
+
   it('сохраняет длину у границ полёта и не выходит за пределы архива', () => {
     expect(timeWindow(100, 40)).toEqual({ start: 80, end: 120 });
     expect(timeWindow(100, 40, 100)).toEqual({ start: 100, end: 140 });

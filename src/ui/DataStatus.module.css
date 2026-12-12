@@ -175,7 +175,12 @@
   color: var(--warn);
 }
 
-@media (max-width: 1640px) {
+/* В узкой шапке предупреждение остаётся в подробностях источника. */
+@media (max-width: 1399px) {
+  .warn { display: none; }
+}
+
+@media (max-width: 960px) {
   .root {
     flex: none;
   }

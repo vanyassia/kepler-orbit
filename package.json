@@ -21,7 +21,6 @@
     "test:browser": "playwright test"
   },
   "dependencies": {
-    "@fontsource-variable/onest": "^5.3.2",
     "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/tektur": "^5.3.0",
     "@react-three/drei": "^10.7.9",

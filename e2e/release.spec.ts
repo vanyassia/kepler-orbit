@@ -457,6 +457,47 @@ test('Шкала меняет масштаб без сдвига времени 
   await expect(page.getByRole('button', { name: 'В реальном времени' })).toBeVisible();
 });
 
+test('Быстрый выбор, раскрытые параметры и масштаб по периоду спутника', async ({ page }) => {
+  await start(page);
+  const sidebar = page.getByRole('complementary');
+  await expect(heading(page, 'МКС')).toBeVisible();
+  await expect(sidebar.locator('time')).toContainText('UTC');
+  await expect(page.getByRole('main').getByRole('tablist', { name: 'Вид' })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: 'Параметры спутника' })).toBeVisible();
+  const epoch = sidebar.getByRole('button', { name: 'к эпохе' });
+  await expect(epoch).toBeVisible();
+  await sidebar.getByText('Параметры движения', { exact: true }).click();
+  await expect(epoch).toBeHidden();
+  const slider = page.getByRole('slider', { name: 'Время симуляции' });
+  const zoom = page.getByLabel('Длина шкалы времени');
+  await expect(slider).toHaveAttribute('max', '172800000');
+  await zoom.selectOption('rev-2');
+  await expect.poll(async () => Number(await slider.getAttribute('max'))).toBeLessThan(4 * 3600000);
+  await zoom.selectOption('1');
+  await sidebar.getByRole('button', { name: 'Луна', exact: true }).click();
+  await expect(heading(page, 'Луна')).toBeVisible();
+  await expect(zoom).toHaveValue('rev-2');
+  await expect.poll(async () => Number(await slider.getAttribute('max'))).toBeGreaterThan(50 * 86400000);
+  await expect(epoch).toBeHidden();
+  await sidebar.getByRole('button', { name: 'МКС', exact: true }).click();
+  await expect(zoom).toHaveValue('48');
+  await sidebar.getByText('Параметры движения', { exact: true }).click();
+  await expect(epoch).toBeVisible();
+});
+
+test('В поиске видны примеры и работает поиск HST даже без сети', async ({ page }) => {
+  await start(page);
+  const search = searchBox(page);
+  await expect(search).toHaveAttribute('placeholder', /МКС, Метеор, HST, 25544/);
+  await expect(page.getByText('Alt+/', { exact: true })).toBeVisible();
+  await page.getByRole('main').focus();
+  await page.keyboard.press('Backslash');
+  await expect(search).toBeFocused();
+  await search.fill('HST');
+  await page.getByRole('option', { name: /Хаббл/ }).click();
+  await expect(heading(page, 'Хаббл')).toBeVisible();
+});
+
 test.describe('Нижняя панель', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
   test('Выбор планеты в компактном меню', async ({ page }) => {

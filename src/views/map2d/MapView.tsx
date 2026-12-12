@@ -675,10 +675,12 @@ export default function MapView() {
         </div>
       </div>
       {pointDialog && <PassPointDialog center={pointDialog} onClose={() => setPointDialog(null)} />}
-      <Legend listRef={legendRef} trackLegend={trackLegend} />
-      <div className={styles.footer} ref={footerRef}>
-        <span ref={coordsRef} className={`${styles.coords} num`} data-chrome="" />
-        <span className={styles.credit}>{surfaceCredit(body, venusClouds)}</span>
+      <div className={styles.bottom}>
+        <Legend listRef={legendRef} trackLegend={trackLegend} />
+        <div className={styles.footer} ref={footerRef}>
+          <span ref={coordsRef} className={`${styles.coords} num`} data-chrome="" />
+          <span className={styles.credit}>{surfaceCredit(body, venusClouds)}</span>
+        </div>
       </div>
     </div>
   );

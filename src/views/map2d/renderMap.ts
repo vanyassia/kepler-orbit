@@ -20,7 +20,7 @@ import { fmtDuration } from '../../ui/format';
 import { chooseSpot, type SpotMemory } from './labelSpot';
 
 export const COLORS = {
-  bg: '#050d1c',
+  bg: '#040b18',
   ocean: '#0b1d33',
   land: '#16304d',
   orbit: ORBIT_COLOR,

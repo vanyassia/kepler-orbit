@@ -77,10 +77,10 @@
 .planet {
   position: relative;
   display: grid;
-  grid-template-rows: 36px auto;
+  grid-template-rows: 31px auto;
   align-content: center;
   place-items: center;
-  gap: 3px;
+  gap: 2px;
   padding: 0;
   width: clamp(66px, 5vw, 82px);
   border: 0;
@@ -104,6 +104,10 @@
   width: 68%;
   height: 2px;
   background: var(--orbit);
+}
+
+@media (max-width: 1180px) {
+  .planet { width: 61px; }
 }
 
 .compact {

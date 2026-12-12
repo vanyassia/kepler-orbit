@@ -7,8 +7,8 @@
     'scrub scrub scrub scrub zoom'
     'play speeds legend clock now';
   align-items: center;
-  gap: 2px 14px;
-  padding: 4px max(16px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  gap: 0 12px;
+  padding: 1px max(16px, env(safe-area-inset-right)) calc(2px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   border-top: 1px solid var(--line);
   background: var(--bg-1);
   min-width: 0;
@@ -65,13 +65,6 @@
   transform: scale(0.92);
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .play {
-    background: var(--bg-3);
-    backdrop-filter: none;
-  }
-}
-
 .step svg { fill: currentColor; }
 .step:hover { color: var(--text-0); }
 
@@ -108,7 +101,7 @@
 .track {
   --tw: 20px;
   position: relative;
-  height: 42px;
+  height: 36px;
   user-select: none;
 }
 
@@ -116,7 +109,7 @@
   position: absolute;
   content: '';
   left: 0;
-  top: 28px;
+  top: 23px;
   width: 100%;
   height: 2px;
   background: var(--line-strong);
@@ -135,7 +128,7 @@
 
 .graduations {
   position: absolute;
-  top: 20px;
+  top: 15px;
   inset-inline: 0;
   height: 4px;
   background: linear-gradient(to right, var(--line-strong) 1px, transparent 1px) repeat-x;
@@ -144,7 +137,7 @@
 .tick::after {
   content: '';
   position: absolute;
-  top: 16px;
+  top: 13px;
   left: 50%;
   height: 7px;
   width: 1px;
@@ -158,7 +151,7 @@
 }
 
 .node, .nowMark {
-  top: 22px;
+  top: 17px;
   width: 2px;
   height: 14px;
   background: var(--orbit);
@@ -167,16 +160,31 @@
 .nowMark { background: var(--ok); }
 
 .peri, .apo {
-  top: 33px;
+  top: 28px;
   border-inline: 4px solid transparent;
   border-bottom: 5px solid var(--text-1);
 }
 
 .apo {
-  top: 20px;
+  top: 15px;
   border-bottom: 0;
   border-top: 5px solid var(--text-1);
 }
+
+/* На обзорной шкале метки за десятки витков не должны сливаться с делениями. */
+.track[data-dense] .node {
+  width: 1px;
+  top: 19px;
+  height: 10px;
+}
+
+.track[data-dense] :is(.peri, .apo) {
+  border-inline-width: 3px;
+  opacity: 0.75;
+}
+
+.track[data-dense] .peri { border-bottom-width: 3px; }
+.track[data-dense] .apo { top: 17px; border-top-width: 3px; }
 
 .range {
   position: absolute;
@@ -207,20 +215,73 @@
 
 .thumb {
   position: absolute;
-  top: 29px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
+  top: 24px;
+  width: 14px;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 999px;
   transform: translate(-50%, -50%);
-  background: var(--sat);
-  border: 2px solid var(--bg-1);
-  box-shadow: 0 0 0 1px var(--sat);
+  background: linear-gradient(180deg, #ffffff, #dde3ea);
+  box-shadow:
+    inset 0 -1px 1px rgb(0 0 0 / 0.12),
+    0 0 0 0.5px rgb(0 0 0 / 0.35),
+    0 2px 6px rgb(0 0 0 / 0.45);
   pointer-events: none;
-  transition: box-shadow var(--dur);
+  transition:
+    width 260ms cubic-bezier(0.3, 1.35, 0.5, 1),
+    height 260ms cubic-bezier(0.3, 1.35, 0.5, 1),
+    background 200ms var(--ease),
+    box-shadow 200ms var(--ease);
 }
 
-.range:active + .thumb, .range:hover + .thumb {
-  box-shadow: 0 0 0 1px var(--sat), 0 0 0 6px var(--sat-dim);
+/* Блик стекла сверху */
+.thumb::after {
+  content: '';
+  position: absolute;
+  inset: 1px 2px auto;
+  height: 45%;
+  border-radius: 999px 999px 40% 40%;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.35), transparent);
+  opacity: 0;
+  transition: opacity 160ms var(--ease);
+}
+
+.thumb[data-active] {
+  width: 26px;
+  height: 36px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.03));
+  backdrop-filter: blur(1.5px) brightness(1.15);
+  box-shadow:
+    inset 0 1.5px 1px rgb(255 255 255 / 0.55),
+    inset 0 -1px 1px rgb(255 255 255 / 0.25),
+    inset 0 0 0 1px rgb(255 255 255 / 0.14),
+    inset 0 0 10px rgb(255 255 255 / 0.08),
+    0 0 0 0.5px rgb(0 0 0 / 0.4),
+    0 8px 18px -4px rgb(0 0 0 / 0.6);
+}
+
+.thumb[data-active]::after {
+  opacity: 1;
+}
+
+.range:focus-visible ~ .thumb {
+  outline: 2px solid var(--orbit);
+  outline-offset: 2px;
+}
+
+/* Просьба системы убрать прозрачность: сплошные кнопка и бегунок, стекла нет */
+@media (prefers-reduced-transparency: reduce) {
+  .play {
+    background: var(--bg-3);
+    backdrop-filter: none;
+  }
+  .thumb[data-active] {
+    background: linear-gradient(180deg, #ffffff, #dde3ea);
+    backdrop-filter: none;
+  }
+  .thumb[data-active]::after {
+    opacity: 0;
+  }
 }
 
 .tip {
@@ -251,9 +312,9 @@
 
 .mobileSpeed { display: none; grid-area: speed; }
 
-.bar select {
+.bar select, .zoom {
   appearance: none;
-  font: 500 13px var(--font-ui);
+  font: 500 var(--fs-caption) var(--font-ui);
   color: var(--text-1);
   background: var(--bg-2);
   border: 1px solid var(--line-strong);
@@ -263,6 +324,23 @@
   min-width: 64px;
   cursor: pointer;
 }
+
+/* В меню видна и длительность витка. На самой шкале оставляем короткую подпись. */
+.zoom {
+  display: grid;
+  place-items: center;
+  width: 88px;
+}
+
+.zoom select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+}
+
+.zoom:focus-within { outline: 2px solid var(--orbit); }
+.zoom:hover { border-color: var(--text-2); }
 
 .bar select + svg {
   position: absolute;
@@ -307,8 +385,8 @@
   justify-content: center;
   gap: 6px;
   height: 34px;
-  min-width: 88px;
-  padding: 0 10px;
+  width: 88px;
+  padding: 0 4px;
   border: 1px solid var(--line-strong);
   border-radius: var(--r-control);
   background: transparent;
@@ -318,15 +396,30 @@
 
 .nowBtn:hover { border-color: var(--text-2); }
 .nowBtn[data-live] { color: var(--ok); border-color: rgb(61 220 151 / 0.35); }
-.nowBtn i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
-@container (max-width: 990px) {
+@container (max-width: 1020px) {
+  .speeds button { padding-inline: 4px; }
+  .legend { gap: 8px; }
+  .legend span { gap: 3px; }
+  .readout { width: 198px; }
+}
+
+@container (max-width: 895px) {
   .legend { display: none; }
+}
+
+@media (pointer: coarse) {
+  @container (max-width: 1020px) {
+    .legend { display: none; }
+  }
+}
+
+@media (max-width: 1404px) {
+  .bar { column-gap: 8px; }
 }
 
 @media (min-width: 1101px) and (max-width: 1200px), (max-width: 920px) {
   .speeds button { padding: 0 6px; }
-  .bar { column-gap: 8px; }
   .step { display: none; }
 }
 
@@ -337,7 +430,7 @@
       'summary summary summary summary'
       'clock clock zoom now'
       'play scrub scrub speed';
-    padding: 4px max(12px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    padding: 4px max(12px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   }
 
   .summary {
@@ -349,7 +442,7 @@
     position: relative;
     min-width: 0;
     padding: 10px 0 2px;
-    height: 42px;
+    height: 40px;
     border: 0;
     border-bottom: 1px solid var(--line);
     background: transparent;
@@ -384,7 +477,7 @@
   .summary span:first-of-type { margin-left: auto; }
   .speeds, .sub { display: none; }
   .mobileSpeed { display: block; }
-  .bar select { height: 40px; }
+  .bar select, .zoom, .track { height: 40px; }
   .mobileSpeed select { min-width: 76px; color: var(--sat); }
   .readout { text-align: start; width: auto; }
   .time { font-size: 14px; }
@@ -392,11 +485,15 @@
 }
 
 @media (max-width: 420px) {
-  .nowBtn { min-width: 76px; padding: 0 3px; gap: 4px; }
-  .nowBtn svg { display: none; }
+  .bar { column-gap: 5px; padding-inline: 8px; }
+  .nowBtn { width: 76px; padding: 0 2px; gap: 3px; }
+  .zoom { width: 78px; padding: 0 17px 0 5px; }
+  .time { font-size: 13px; }
 }
 @media (max-width: 365px) {
-  .bar { column-gap: 4px; padding-inline: 8px; }
+  .bar { column-gap: 4px; }
+  .nowBtn { width: 40px; }
+  .nowBtn span { display: none; }
   .bar select { min-width: 54px; padding-left: 6px; }
   .time { font-size: 12px; }
   .time span { font-size: 10px; }

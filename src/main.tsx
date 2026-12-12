@@ -1,7 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import '@fontsource-variable/onest';
 // Только нужные алфавиты: кириллица и латиница (полные наборы шрифтов утяжеляли стили вчетверо)
 import '@fontsource/tektur/cyrillic-500.css';
 import '@fontsource/tektur/latin-500.css';

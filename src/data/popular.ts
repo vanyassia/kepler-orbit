@@ -31,7 +31,7 @@ export const POPULAR_GROUPS: PopularGroup[] = [
     satellites: [
       { noradId: 25544, title: 'МКС', note: 'Низкая орбита, i ≈ 51,6°', featured: true },
       { noradId: 48274, title: 'Тяньгун', note: 'Китайская станция', featured: true },
-      { noradId: 20580, title: 'Хаббл', note: 'Телескоп, i ≈ 28,5°', featured: true },
+      { noradId: 20580, title: 'Хаббл', note: 'Телескоп HST, i ≈ 28,5°', featured: true },
       { noradId: 25867, title: 'Чандра', note: 'Рентгеновский телескоп, e ≈ 0,76' },
       { noradId: 25989, title: 'XMM-Newton', note: 'Рентгеновский телескоп, e ≈ 0,46' },
       { noradId: 33053, title: 'Ферми', note: 'Гамма-телескоп, i ≈ 25,6°' },

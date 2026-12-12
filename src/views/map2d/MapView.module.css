@@ -67,15 +67,23 @@
   font-size: var(--fs-caption);
 }
 
-.mapLegend {
+/* Обозначения и авторство снимков делят одну строку и могут переноситься независимо. */
+.bottom {
   position: absolute;
-  left: var(--sp-3);
+  inset-inline: var(--sp-3);
   bottom: var(--sp-3);
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-3);
+  pointer-events: none;
+}
+
+.mapLegend {
+  flex-shrink: 0;
+  max-width: 74%;
   border: 1px solid var(--line);
   border-radius: var(--r-control);
   background: var(--surface-overlay);
-  pointer-events: none;
-  max-width: calc(100% - 2 * var(--sp-3));
 }
 
 .legend li {
@@ -86,14 +94,11 @@
 }
 
 .footer {
-  position: absolute;
-  right: var(--sp-3);
-  bottom: var(--sp-3);
+  margin-left: auto;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 2px;
-  pointer-events: none;
   text-align: end;
 }
 
@@ -111,6 +116,7 @@
   background: var(--surface-label);
   color: var(--text-1);
   font-size: var(--fs-note);
+  text-wrap: balance;
 }
 
 .choosePoint {

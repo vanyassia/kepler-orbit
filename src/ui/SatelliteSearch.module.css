@@ -1,9 +1,8 @@
 .root {
   position: relative;
-  /* Ширина поиска зависит от места между планетами и переключателем видов. */
   flex: 1 1 0;
   max-width: 520px;
-  min-width: 160px;
+  min-width: 304px;
 }
 
 .field {
@@ -209,6 +208,10 @@
   margin-top: 0;
 }
 
+@media (max-width: 960px) {
+  .root { min-width: 0; }
+}
+
 @media (max-width: 720px) {
   /* На телефоне поиск стоит в одной строке с выбором тела, а список результатов раскрывается на всю ширину шапки */
   .root {
@@ -241,18 +244,20 @@
   }
 }
 
-.hint { display: none; }
+.hint, .examples { display: none; }
 
-@container (min-width: 218px) {
+@media (max-width: 720px) {
+  .examples { display: block; }
+
   .field:not(:focus-within) .hint {
     display: block;
     position: absolute;
-    left: 38px;
+    left: 32px;
     pointer-events: none;
   }
 
   .field:not(:focus-within) input::placeholder { color: transparent; }
 }
-@container (max-width: 180px) {
+@container (max-width: 260px) {
   .kbd { display: none; }
 }
