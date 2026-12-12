@@ -1,6 +1,5 @@
 import { Download, PanelLeft, Presentation } from 'lucide-react';
 import { useWallClock } from '../hooks/useSimClock';
-import { drawerSidebar } from '../state/displayPreferences';
 import { useAppStore } from '../state/store';
 import { BodySwitcher } from './BodySwitcher';
 import { DataStatus } from './DataStatus';
@@ -30,10 +29,7 @@ export function TopBar() {
         id="sidebar-toggle"
         type="button"
         className={`${styles.iconBtn} ${styles.panelToggle}`}
-        onClick={() => {
-          setSidebarOpen(!sidebarOpen);
-          if (!drawerSidebar()) requestAnimationFrame(() => document.getElementById('sidebar-close')?.focus());
-        }}
+        onClick={() => setSidebarOpen(!sidebarOpen)}
         aria-label="Параметры спутника"
         title={sidebarOpen ? 'Свернуть панель' : 'Параметры спутника'}
         aria-expanded={sidebarOpen}

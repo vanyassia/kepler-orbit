@@ -493,7 +493,13 @@ test('В поиске видны примеры и работает поиск H
   await page.getByRole('main').focus();
   await page.keyboard.press('Backslash');
   await expect(search).toBeFocused();
-  await search.fill('HST');
+  await page.keyboard.press('Escape');
+  const toggle = page.getByRole('button', { name: 'Параметры спутника' });
+  await toggle.click();
+  await toggle.click();
+  await page.keyboard.press('Alt+Slash');
+  await page.keyboard.type('HST');
+  await expect(search).toHaveValue('HST');
   await page.getByRole('option', { name: /Хаббл/ }).click();
   await expect(heading(page, 'Хаббл')).toBeVisible();
 });

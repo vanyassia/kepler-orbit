@@ -1,5 +1,5 @@
 import { Activity, ChevronDown, Download, History, Orbit, PanelLeftClose, Plus, Satellite, Presentation, Star, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { SatelliteRecord } from '../data/celestrak';
 import { customToRecord } from '../data/custom';
 import { historicById } from '../data/historicOrbiters';
@@ -48,6 +48,19 @@ export function Sidebar() {
   const drawer = useDrawerMode();
   const asideRef = useRef<HTMLElement>(null);
   const modal = open && drawer;
+
+  // Переводим фокус между кнопками синхронно с их появлением.
+  // Отложенный фокус мог перехватить ввод в поиске сразу после Alt+/.
+  const wasOpen = useRef(open);
+  useLayoutEffect(() => {
+    const changed = wasOpen.current !== open;
+    wasOpen.current = open;
+    if (drawer || !changed) return;
+    const previous = document.getElementById(open ? 'sidebar-toggle' : 'sidebar-close');
+    if (document.activeElement === previous || document.activeElement === document.body) {
+      document.getElementById(open ? 'sidebar-close' : 'sidebar-toggle')?.focus();
+    }
+  }, [drawer, open]);
 
   useEffect(() => {
     if (!modal) return;
@@ -104,10 +117,7 @@ export function Sidebar() {
         id="sidebar-close"
         type="button"
         className={styles.close}
-        onClick={() => {
-          setOpen(false);
-          if (!drawer) requestAnimationFrame(() => document.getElementById('sidebar-toggle')?.focus());
-        }}
+        onClick={() => setOpen(false)}
         aria-label={drawer ? 'Закрыть панель' : 'Параметры спутника'}
         aria-expanded={open}
         aria-controls="sidebar"
