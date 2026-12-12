@@ -1,18 +1,18 @@
-import { Download, History, Plus, Presentation, X } from 'lucide-react';
+import { Activity, ChevronDown, Download, History, Orbit, Plus, Presentation, Star, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SatelliteRecord } from '../data/celestrak';
 import { customToRecord } from '../data/custom';
 import { historicById } from '../data/historicOrbiters';
 import { archiveWindow, ORBITERS } from '../data/orbiters';
 import { photoFor } from '../data/photos';
-import { POPULAR_GROUPS, POPULAR_SATELLITES } from '../data/popular';
 import { catalogSatelliteStatus, loadSatelliteStatuses, localSatelliteStatus, type SatelliteStatus, type SatelliteStatusCatalog } from '../data/satelliteStatus';
 import { BODIES } from '../physics/bodies';
 import { useThrottledSimTime } from '../hooks/useSimClock';
 import { RAD } from '../physics/constants';
 import { propagate } from '../physics/propagate';
+import { DRAWER_QUERY } from '../state/displayPreferences';
 import { useAppStore } from '../state/store';
-import { CapsLabel } from './CapsLabel';
+import { SheetHandle } from './SheetHandle';
 import { CustomOrbitDialog } from './CustomOrbitDialog';
 import { FormulaSteps } from './FormulaSteps';
 import { OrbitCharts } from './OrbitCharts';
@@ -24,14 +24,14 @@ import styles from './Sidebar.module.css';
 import { fmt, fmtDateTime, fmtLat, fmtLon } from './format';
 import { satelliteTitle } from './satelliteTitle';
 
-/** Ширина, на которой панель выдвигается поверх вида (тот же порог, что в Sidebar.module.css). */
-const DRAWER_QUERY = '(max-width: 1100px)';
-
 function useDrawerMode(): boolean {
   const [drawer, setDrawer] = useState(() => matchMedia(DRAWER_QUERY).matches);
   useEffect(() => {
     const mq = matchMedia(DRAWER_QUERY);
-    const onChange = () => setDrawer(mq.matches);
+    const onChange = () => {
+      setDrawer(mq.matches);
+      useAppStore.getState().setSidebarOpen(!mq.matches);
+    };
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
@@ -48,14 +48,14 @@ export function Sidebar() {
   const modal = open && drawer;
 
   useEffect(() => {
-    if (!open) return;
+    if (!modal) return;
     const onKey = (e: KeyboardEvent) => {
       // Esc в открытом окне (свой спутник, TLE, снимок) закрывает только окно, а не панель
       if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, setOpen]);
+  }, [modal, setOpen]);
 
   // Объявлено раньше эффекта фокуса: при закрытии страница включается до того, как фокус вернётся на кнопку
   useEffect(() => {
@@ -97,18 +97,20 @@ export function Sidebar() {
       aria-modal={modal || undefined}
       tabIndex={modal ? -1 : undefined}
     >
+      <SheetHandle expanded className={styles.handle} />
       <button type="button" className={styles.close} onClick={() => setOpen(false)} aria-label="Закрыть панель">
         <X size={18} />
       </button>
       <SatelliteCard />
-      <QuickPicks />
       {/* У своего спутника ползунки — первым разделом: так нагляднее, как они меняют всё ниже */}
       <OrbitTuner />
       <Telemetry />
-      <OrbitElements />
       <OrbitCharts />
+      <OrbitElements />
+      <TelemetryDetails />
       <PassFinder />
       <FormulaSteps />
+      <QuickPicks />
     </aside>
   );
 }
@@ -117,6 +119,8 @@ function SatelliteCard() {
   const record = useAppStore((s) => s.record);
   const setExportOpen = useAppStore((s) => s.setExportOpen);
   const loading = useAppStore((s) => s.loading);
+  const favorites = useAppStore((s) => s.favorites);
+  const toggleFavorite = useAppStore((s) => s.toggleFavorite);
   const tuned = useAppStore((s) => s.tuneBase !== null);
 
   if (!record) {
@@ -127,6 +131,8 @@ function SatelliteCard() {
     );
   }
   const el = record.elements;
+  const body = el.body ?? 'earth';
+  const starred = favorites.some((item) => item.body === body && item.id === el.noradId);
   const archive = archiveWindow(el.body, el.noradId);
   const orbiterDetail = ORBITERS.find((entry) => entry.body === el.body && entry.naifId === el.noradId)?.detail;
   const { title, subtitle } = satelliteTitle(el);
@@ -136,47 +142,23 @@ function SatelliteCard() {
     <section className={styles.card}>
       <div className={styles.cardHead}>
         <div className={styles.cardTitle}>
-          <h1 className={styles.satName} translate="no">
-            {title}
-          </h1>
-          {subtitle && (
-            <div className={styles.satSub} translate="no">
-              {subtitle}
-            </div>
-          )}
-          <SatelliteStatusLine record={record} />
+          <div className={styles.nameLine}>
+            <h1 className={styles.satName} translate="no">{title}</h1>
+            {record.source !== 'custom' && record.source !== 'manual' && (
+              <button type="button" className={styles.star} aria-pressed={starred}
+                aria-label="Избранное" title={starred ? 'Убрать из избранного' : 'Добавить в избранное'}
+                onClick={() => toggleFavorite({ body, id: el.noradId, title })}>
+                <Star size={16} fill={starred ? 'currentColor' : 'none'} />
+              </button>
+            )}
+          </div>
+          <div className={styles.identity}>
+            {subtitle && <div className={styles.satSub} translate="no">{subtitle}</div>}
+            <SatelliteStatusLine record={record} />
+          </div>
         </div>
         {photo && <PhotoThumb photo={photo} title={title} />}
       </div>
-      <dl className={styles.ids}>
-        {record.source === 'custom' || record.source === 'historic' ? (
-          <div>
-            <dt>Орбита</dt>
-            <dd>{record.source === 'custom' ? 'своя' : 'историческая'}</dd>
-          </div>
-        ) : (
-          <div>
-            <dt>{record.source === 'horizons' ? 'NAIF' : 'NORAD'}</dt>
-            <dd className="num">{el.noradId}</dd>
-          </div>
-        )}
-        {el.body && el.body !== 'earth' && (
-          <div>
-            <dt>Центральное тело</dt>
-            <dd>{BODIES[el.body].name}</dd>
-          </div>
-        )}
-        {el.cosparId && (
-          <div>
-            <dt>COSPAR</dt>
-            <dd className="num">{el.cosparId}</dd>
-          </div>
-        )}
-        <div className={styles.wide}>
-          <dt>Эпоха элементов, UTC</dt>
-          <dd className="num">{fmtDateTime(el.epochMs)}</dd>
-        </div>
-      </dl>
       <div className={styles.cardActions}>
         <button type="button" className={styles.exportBtn} onClick={() => setExportOpen(true)}>
           <Download size={14} aria-hidden="true" /> Выгрузка данных
@@ -233,43 +215,31 @@ function SatelliteStatusLine({ record }: { record: SatelliteRecord }) {
   );
 }
 
-type Pick = { noradId: number; title: string; note: string };
-
 function QuickPicks() {
   const current = useAppStore((s) => s.record?.elements.noradId);
-  const pending = useAppStore((s) => s.pendingNorad);
-  const loadNorad = useAppStore((s) => s.loadNorad);
   const body = useAppStore((s) => s.body);
   const customSats = useAppStore((s) => s.customSats);
+  const favorites = useAppStore((s) => s.favorites);
   const setRecord = useAppStore((s) => s.setRecord);
+  const loadNorad = useAppStore((s) => s.loadNorad);
   const removeCustom = useAppStore((s) => s.removeCustom);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [showAll, setShowAll] = useState(false);
-  const earth = body === 'earth';
   const mine = customSats.filter((c) => c.body === body);
-  // Земля — короткий список из CelesTrak, Луна и Марс — аппараты из снимка JPL Horizons.
-  // Выбранный спутник не из короткого списка остаётся виден среди кнопок.
-  const picks: Pick[] = earth
-    ? POPULAR_SATELLITES.filter((p) => p.featured || p.noradId === current)
-    : ORBITERS.filter((o) => o.body === body).map((o) => ({ noradId: o.naifId, title: o.title, note: o.note }));
-  const chip = (p: Pick) => (
-    <button
-      key={p.noradId}
-      type="button"
-      className={styles.chip}
-      aria-pressed={current === p.noradId}
-      data-pending={pending === p.noradId || undefined}
-      title={p.note}
-      onClick={() => void loadNorad(p.noradId, body)}
-    >
-      {p.title}
-    </button>
-  );
-  const expanded = earth && showAll;
+  const saved = favorites.filter((f) => f.body === body);
   return (
     <section className={styles.section} aria-label="Быстрый выбор">
+      {saved.length > 0 && (
+        <>
+          <h2 className={styles.pickGroupLabel}>Избранные спутники</h2>
+          <div className={styles.chips}>
+            {saved.map((f) => (
+              <button key={f.id} type="button" className={styles.chip} aria-pressed={current === f.id}
+                onClick={() => void loadNorad(f.id, body)}>{f.title}</button>
+            ))}
+          </div>
+        </>
+      )}
       <div className={styles.chips}>
-        {!expanded && picks.map(chip)}
         {/* Свои спутники этого тела: выбор и удаление */}
         {mine.map((c) => (
           <span key={c.id} className={styles.customChip} data-current={current === c.id || undefined}>
@@ -282,22 +252,9 @@ function QuickPicks() {
           </span>
         ))}
         <button type="button" className={`${styles.chip} ${styles.addChip}`} onClick={() => setDialogOpen(true)}>
-          <Plus size={13} aria-hidden="true" /> Свой спутник
+          <Plus size={13} aria-hidden="true" /> Создать свой спутник
         </button>
-        {earth && (
-          <button type="button" className={`${styles.chip} ${styles.moreChip}`} aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
-            {showAll ? 'Свернуть список' : `Все спутники: ${POPULAR_SATELLITES.length}`}
-          </button>
-        )}
       </div>
-      {/* Группы — под кнопками: «Свернуть список» остаётся рядом, а не в конце длинного списка */}
-      {expanded &&
-        POPULAR_GROUPS.map((g) => (
-          <div key={g.label} className={styles.pickGroup}>
-            <h3 className={styles.pickGroupLabel}>{g.label}</h3>
-            <div className={styles.chips}>{g.satellites.map(chip)}</div>
-          </div>
-        ))}
       <CustomOrbitDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
     </section>
   );
@@ -310,46 +267,68 @@ function Telemetry() {
   if (!orbit || !s) return null;
   return (
     <section className={styles.section}>
-      <h2 className={styles.h2}>Текущее положение</h2>
+      <h2 className="visually-hidden">Текущее положение</h2>
       <div className={styles.bigGrid}>
-        <Big label="Широта φ" value={fmtLat(s.lat * RAD, 2)} />
-        <Big label="Долгота λ" value={fmtLon(s.lon * RAD, 2)} />
-        <Big label="Высота h" value={fmt(s.h, 1)} unit="км" />
-        <Big label="Скорость V" value={fmt(s.V, 3)} unit="км/с" />
+        <Big label="Высота" value={fmt(s.h, 1)} unit="км" />
+        <Big label="Скорость" value={fmt(s.V, 3)} unit="км/с" />
+        <Big label="Широта" value={fmtLat(s.lat * RAD, 2)} />
+        <Big label="Долгота" value={fmtLon(s.lon * RAD, 2)} />
       </div>
       {orbit.body.id === 'saturn' && <p className={styles.satNote}>Высота отсчитывается от экваториального радиуса 60 268 км.</p>}
-      <dl className={styles.rows}>
-        <Row label="Радиус-вектор r" value={fmt(s.r, 1)} unit="км" />
-        <Row label="Истинная аномалия ν" value={fmt(s.theta * RAD, 2)} unit="°" />
-        <Row label="Аргумент широты u" value={fmt(s.u * RAD, 2)} unit="°" />
-        <Row label="Радиальная скорость Vr" value={fmt(s.Vr, 4)} unit="км/с" />
-        <Row
-          label="Виток от эпохи"
-          value={String(s.revolution)}
-          action={
-            <button
-              type="button"
-              className={styles.rowAction}
-              onClick={() => useAppStore.getState().setSimTime(orbit.epochMs)}
-              title={`Перейти к эпохе элементов: ${fmtDateTime(orbit.epochMs)} UTC`}
-            >
-              <History size={12} aria-hidden="true" />к эпохе
-            </button>
-          }
-        />
-      </dl>
     </section>
+  );
+}
+
+function TelemetryDetails() {
+  const [expanded, setExpanded] = useState(false);
+  const orbit = useAppStore((s) => s.orbit);
+  if (!orbit) return null;
+  return (
+    <details className={styles.details} onToggle={(e) => setExpanded(e.currentTarget.open)}>
+      <summary><Activity size={17} />Параметры движения<ChevronDown size={16} /></summary>
+      {expanded && <MotionRows />}
+    </details>
+  );
+}
+
+function MotionRows() {
+  const orbit = useAppStore((s) => s.orbit);
+  const t = useThrottledSimTime(100);
+  if (!orbit) return null;
+  const s = propagate(orbit, t);
+  return (
+    <dl className={styles.rows}>
+      <Row label="Радиус-вектор r" value={fmt(s.r, 1)} unit="км" />
+      <Row label="Истинная аномалия ν" value={fmt(s.theta * RAD, 2)} unit="°" />
+      <Row label="Аргумент широты u" value={fmt(s.u * RAD, 2)} unit="°" />
+      <Row label="Радиальная скорость Vr" value={fmt(s.Vr, 4)} unit="км/с" />
+      <Row
+        label="Виток от эпохи"
+        value={String(s.revolution)}
+        action={
+          <button
+            type="button"
+            className={styles.rowAction}
+            onClick={() => useAppStore.getState().setSimTime(orbit.epochMs)}
+            title={`Перейти к эпохе элементов: ${fmtDateTime(orbit.epochMs)} UTC`}
+          >
+            <History size={12} aria-hidden="true" />к эпохе
+          </button>
+        }
+      />
+    </dl>
   );
 }
 
 function OrbitElements() {
   const orbit = useAppStore((s) => s.orbit);
-  if (!orbit) return null;
+  const record = useAppStore((s) => s.record);
+  if (!orbit || !record) return null;
   const el = orbit.elements;
   const earth = orbit.body.id === 'earth';
   return (
-    <section className={styles.section}>
-      <h2 className={styles.h2}>Элементы орбиты</h2>
+    <details className={styles.details}>
+      <summary><Orbit size={17} />Элементы орбиты<ChevronDown size={16} /></summary>
       <dl className={styles.rows}>
         <Row label="Большая полуось a" value={fmt(orbit.a, 1)} unit="км" />
         <Row label="Эксцентриситет e" value={fmt(orbit.e, 6)} />
@@ -363,7 +342,36 @@ function OrbitElements() {
         <Row label={earth ? 'Высота перигея' : 'Высота перицентра'} value={fmt(orbit.hPerigee, 1)} unit="км" />
         <Row label={earth ? 'Высота апогея' : 'Высота апоцентра'} value={fmt(orbit.hApogee, 1)} unit="км" />
       </dl>
-    </section>
+      <dl className={styles.ids}>
+        {record.source === 'custom' || record.source === 'historic' ? (
+          <div>
+            <dt>Орбита</dt>
+            <dd>{record.source === 'custom' ? 'своя' : 'историческая'}</dd>
+          </div>
+        ) : (
+          <div>
+            <dt>{record.source === 'horizons' ? 'NAIF' : 'NORAD'}</dt>
+            <dd className="num">{el.noradId}</dd>
+          </div>
+        )}
+        {el.body && el.body !== 'earth' && (
+          <div>
+            <dt>Центральное тело</dt>
+            <dd>{BODIES[el.body].name}</dd>
+          </div>
+        )}
+        {el.cosparId && (
+          <div>
+            <dt>COSPAR</dt>
+            <dd className="num">{el.cosparId}</dd>
+          </div>
+        )}
+        <div className={styles.wide}>
+          <dt>Эпоха элементов, UTC</dt>
+          <dd className="num">{fmtDateTime(el.epochMs)}</dd>
+        </div>
+      </dl>
+    </details>
   );
 }
 
@@ -374,11 +382,9 @@ function Big({ label, value, unit: unitProp }: { label: string; value: string; u
   const unit = hemi ? hemi[2] : unitProp;
   return (
     <div className={styles.big}>
-      <div className={`${styles.bigLabel} caps`}>
-        <CapsLabel text={label} />
-      </div>
+      <div className={styles.bigLabel}>{label}</div>
       <div className={styles.bigValue}>
-        <span className={styles.bigNum}>{num}</span>
+        <span className={styles.bigNum} data-long={num.length > 6 || undefined}>{num}</span>
         {unit && <span className={styles.bigUnit}>{'\u00a0' + unit}</span>}
       </div>
     </div>

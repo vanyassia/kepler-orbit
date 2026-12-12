@@ -17,10 +17,10 @@ import { shapeOf, tuneElements } from '../data/orbitTune';
 import { historicFlight } from '../data/historicOrbiters';
 import { archiveWindow, DEFAULT_SATELLITE, isOrbiterId, legacyBodyFor, loadOrbiter, ORBITERS } from '../data/orbiters';
 import { POPULAR_SATELLITES } from '../data/popular';
-import type { BodyId } from '../physics/bodies';
+import { isBodyId, type BodyId } from '../physics/bodies';
 import type { PreparedOrbit } from '../physics/propagate';
 import { prepareOrbit } from '../physics/propagate';
-import { DISPLAY_ZONES, isViewMode, type DisplayZone, type ViewMode } from './displayPreferences';
+import { DISPLAY_ZONES, drawerSidebar, isViewMode, type DisplayZone, type ViewMode } from './displayPreferences';
 
 export type { ViewMode } from './displayPreferences';
 /** board — «Вид с борта»: камера на спутнике смотрит вниз, на подспутниковую точку. */
@@ -74,7 +74,15 @@ export function passRadiusOf(s: { passRadius: Partial<Record<BodyId, number>> },
   return r && PASS_RADIUS_OPTIONS[body].includes(r) ? r : DEFAULT_PASS_RADIUS[body];
 }
 
+interface Favorite {
+  body: BodyId;
+  id: number;
+  title: string;
+}
+
 interface AppState {
+  favorites: Favorite[];
+  toggleFavorite: (item: Favorite) => void;
   /** Центральное тело: Земля, Луна или Марс. */
   body: BodyId;
   record: SatelliteRecord | null;
@@ -87,7 +95,7 @@ interface AppState {
   /** Последний запрошенный номер NORAD (для повтора и восстановления при следующем запуске). */
   lastNorad: number | null;
   lastBody: BodyId;
-  /** Боковая панель на узких экранах. */
+  /** На узком экране панель открывается поверх карты. */
   sidebarOpen: boolean;
   /** Окно «Выгрузка данных». */
   exportOpen: boolean;
@@ -250,6 +258,7 @@ const preferences = (s: AppState) => ({
   revsBack: s.revsBack,
   revsForward: s.revsForward,
   customSats: s.customSats,
+  favorites: s.favorites,
   passRadius: s.passRadius,
   passDays: s.passDays,
 });
@@ -297,7 +306,12 @@ export const useAppStore = create<AppState>()(
   pendingName: null,
   lastNorad: null,
   lastBody: 'earth',
-  sidebarOpen: false,
+  favorites: [],
+  toggleFavorite: (item) => set(({ favorites }) => {
+    const rest = favorites.filter((f) => f.body !== item.body || f.id !== item.id);
+    return { favorites: rest.length === favorites.length ? [...rest, item] : rest };
+  }),
+  sidebarOpen: !drawerSidebar(),
   exportOpen: false,
   presenting: false,
   passTargets: {},
@@ -486,7 +500,9 @@ export const useAppStore = create<AppState>()(
   setSidebarOpen: (open) => set({ sidebarOpen: open }),
   setExportOpen: (open) => set({ exportOpen: open }),
   // В показе выдвижная панель и окна закрыты: на экране только вид
-  setPresenting: (on) => set(on ? { presenting: true, sidebarOpen: false, exportOpen: false } : { presenting: false }),
+  setPresenting: (on) => set(on
+    ? { presenting: true, exportOpen: false, ...(drawerSidebar() && { sidebarOpen: false }) }
+    : { presenting: false }),
   selectBody: (body) => {
     if (get().body === body && (get().record || get().loading)) return;
     const current = get();
@@ -543,6 +559,8 @@ export const useAppStore = create<AppState>()(
           quality: p.quality === 'ultra' ? 'ultra' : current.quality,
           layers,
           customSats,
+          favorites: Array.isArray(p.favorites) ? p.favorites.filter((f) =>
+            f && isBodyId(f.body) && Number.isSafeInteger(f.id) && typeof f.title === 'string') : [],
           passRadius,
           passDays: PASS_DAYS_OPTIONS.some((days) => days === p.passDays) ? p.passDays! : current.passDays,
           revsBack: count(p.revsBack, 0, 5, current.revsBack),

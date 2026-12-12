@@ -1,8 +1,8 @@
 /* Миниатюра нарочно тихая: маленькая, приглушённая, без подписи — чтобы не спорить с трассой */
 .thumb {
   flex: none;
-  width: 56px;
-  height: 40px;
+  width: 76px;
+  height: 52px;
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -16,7 +16,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.55;
+  opacity: 0.8;
   filter: saturate(0.5);
   transition:
     opacity 0.15s,

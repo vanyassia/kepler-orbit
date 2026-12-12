@@ -409,3 +409,64 @@ test.describe('Сенсорный экран', () => {
     await expect(source).toHaveAttribute('aria-expanded', 'false');
   });
 });
+
+test('Панель, избранное и выбор небесного тела', async ({ page }) => {
+  await start(page);
+  await expect(heading(page, 'МКС')).toBeVisible();
+  const star = page.getByRole('button', { name: 'Избранное', exact: true });
+  await star.click();
+  await page.reload();
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  await searchBox(page).click();
+  await expect(page.getByRole('option').first()).toContainText('МКС');
+  await expect(page.getByRole('option', { name: /25544/ })).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Все графики' }).click();
+  await expect(page.getByRole('img', { name: /за виток/ })).toHaveCount(4);
+  await page.getByText('Элементы орбиты', { exact: true }).click();
+  await expect(page.getByText('NORAD', { exact: true })).toBeVisible();
+  const toggle = page.getByRole('button', { name: 'Параметры спутника' });
+  await toggle.click();
+  await expect(heading(page, 'МКС')).toBeHidden();
+  await toggle.click();
+  await page.getByRole('button', { name: 'Центральное тело: Земля' }).press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Центральное тело: Луна' })).toBeVisible();
+  await expect(star).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('Шкала меняет масштаб без сдвига времени и поддерживает шаг в минуту', async ({ page }) => {
+  await start(page);
+  await expect(heading(page, 'МКС')).toBeVisible();
+  await page.getByRole('button', { name: 'Пауза', exact: true }).click();
+  const slider = page.getByRole('slider', { name: 'Время симуляции' });
+  const time = await slider.getAttribute('aria-valuetext');
+  await page.getByLabel('Длина шкалы времени').selectOption('1');
+  await expect(slider).toHaveAttribute('max', '3600000');
+  await expect(slider).toHaveAttribute('aria-valuetext', time!);
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveValue('1860000');
+  await page.getByRole('button', { name: 'На минуту назад' }).click();
+  await expect(slider).toHaveValue('1800000');
+  await slider.hover();
+  await page.mouse.wheel(0, 40);
+  await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(1800000);
+  await page.getByRole('button', { name: 'Вернуться к текущему времени' }).click();
+  await expect(page.getByRole('button', { name: 'В реальном времени' })).toBeVisible();
+});
+
+test.describe('Нижняя панель', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test('Открывается касанием, сворачивается ручкой и оставляет доступ к скорости', async ({ page }) => {
+    await start(page);
+    const summary = page.getByRole('button', { name: 'Развернуть параметры' });
+    await expect(summary).toContainText('МКС');
+    await summary.tap();
+    await expect(heading(page, 'МКС')).toBeVisible();
+    await page.getByRole('button', { name: 'Свернуть параметры' }).tap();
+    await expect(summary).toBeVisible();
+    await page.getByRole('combobox', { name: 'Скорость симуляции' }).selectOption('60');
+    await expect(page.getByRole('combobox', { name: 'Скорость симуляции' })).toHaveValue('60');
+  });
+});

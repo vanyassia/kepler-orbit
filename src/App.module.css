@@ -11,6 +11,12 @@
   transition: background-color 400ms var(--ease);
 }
 
+@media (min-width: 1101px) {
+  .app[data-collapsed] {
+    grid-template-columns: 0 minmax(0, 1fr);
+  }
+}
+
 /* Режим показа: шапка и панели скрыты (data-chrome), вид занимает весь экран */
 .app[data-presenting] {
   grid-template-columns: minmax(0, 1fr);

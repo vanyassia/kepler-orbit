@@ -8,6 +8,7 @@
  * С клавиатуры графики — ползунок: стрелки двигают время, Home/End ведут к краям графика.
  * Расчёт точек — src/physics/orbitProfile.ts.
  */
+import { ChevronDown } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { archiveWindow } from '../data/orbiters';
 import { useThrottledSimTime } from '../hooks/useSimClock';
@@ -83,6 +84,7 @@ export function OrbitCharts() {
     return archive ? archiveOrbitProfile(orbit, startMs, archive.endMs) : orbitProfile(orbit, startMs);
   }, [orbit, startMs, archive]);
 
+  const [expanded, setExpanded] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [hoverMs, setHoverMs] = useState<number | null>(null);
@@ -134,9 +136,12 @@ export function OrbitCharts() {
 
   return (
     <section className={styles.section} aria-labelledby="orbit-charts-h">
-      <h2 id="orbit-charts-h" className={styles.h2}>
-        Графики за виток
-      </h2>
+      <div className={styles.title}>
+        <h2 id="orbit-charts-h" className={styles.h2}>Графики за виток</h2>
+        <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? 'Свернуть' : 'Все графики'} <ChevronDown size={14} />
+        </button>
+      </div>
       <div
         ref={boxRef}
         className={styles.charts}
@@ -161,7 +166,7 @@ export function OrbitCharts() {
         onPointerCancel={() => setHoverMs(null)}
       >
         {width > 0 &&
-          CHARTS.map((c) => (
+          (expanded ? CHARTS : CHARTS.slice(0, 1)).map((c) => (
             <Chart key={c.key} def={c} profile={profile} width={width} xOf={xOf} now={now} hover={hover} shown={shown} />
           ))}
         {width > 0 && (
@@ -188,7 +193,7 @@ export function OrbitCharts() {
           </>
         ) : (
           <>
-            Текущий момент — {fmtDuration(sinceStart)} после перицентра, период {fmtDuration(orbit.T)}
+            {fmtDuration(sinceStart)} из {fmtDuration(orbit.T)}
           </>
         )}
       </p>
@@ -241,7 +246,7 @@ function Chart({
 
   return (
     <div className={styles.chart}>
-      <div className={styles.head} style={{ paddingLeft: GUTTER }}>
+      <div className={styles.head}>
         <span className={`${styles.label} caps`}>
           <CapsLabel text={def.label} />
         </span>
@@ -274,11 +279,22 @@ function Chart({
           </text>
         )}
 
+        {def.key === 'h' && (
+          <>
+            <defs>
+              <linearGradient id="height-fill" x2="0" y2="1">
+                <stop stopColor="var(--orbit)" stopOpacity="0.22" />
+                <stop offset="1" stopColor="var(--orbit)" stopOpacity="0.01" />
+              </linearGradient>
+            </defs>
+            <path d={`${path} L${width} ${H} H${GUTTER} Z`} fill="url(#height-fill)" />
+          </>
+        )}
         <path d={path} className={styles.line} />
 
         {/* Текущий момент */}
         <line x1={xNow} x2={xNow} y1={PAD_Y - 2} y2={PAD_Y + PLOT_H + 2} className={styles.nowLine} />
-        <circle cx={xNow} cy={yOf(def.value(now))} r={4} className={styles.nowDot} />
+        <circle cx={xNow} cy={yOf(def.value(now))} r={5} className={styles.nowDot} />
 
         {/* Наведение */}
         {hover && (

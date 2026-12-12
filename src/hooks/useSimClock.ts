@@ -40,7 +40,8 @@ export function useThrottledSimTime(intervalMs = 100): number {
   useEffect(() => {
     let lastSet = 0;
     return useAppStore.subscribe((s, prev) => {
-      if (s.simTime === prev.simTime) return;
+      // При паузе синхронизируем все приборы с последним кадром, даже между обновлениями текста.
+      if (s.simTime === prev.simTime && s.playing === prev.playing) return;
       const now = performance.now();
       // Скачок времени (ползунок, «Сейчас») показываем сразу
       const jump = Math.abs(s.simTime - prev.simTime) > 60_000 * Math.max(1, s.speed / 60);

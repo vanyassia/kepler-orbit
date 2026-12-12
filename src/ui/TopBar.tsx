@@ -1,6 +1,7 @@
-import { Download, PanelLeft, Presentation } from 'lucide-react';
+import { Columns2, Download, Globe2, Map, PanelLeft, Presentation } from 'lucide-react';
 import { useWallClock } from '../hooks/useSimClock';
-import { useAppStore } from '../state/store';
+import { rovingKeyDown, rovingTabIndex } from './roving';
+import { type ViewMode, useAppStore } from '../state/store';
 import { BodySwitcher } from './BodySwitcher';
 import { DataStatus } from './DataStatus';
 import { ExportDialog } from './ExportDialog';
@@ -24,6 +25,7 @@ export function TopBar() {
         className={`${styles.iconBtn} ${styles.panelToggle}`}
         onClick={() => setSidebarOpen(!sidebarOpen)}
         aria-label="Параметры спутника"
+        title={sidebarOpen ? 'Свернуть панель' : 'Параметры спутника'}
         aria-expanded={sidebarOpen}
         aria-controls="sidebar"
       >
@@ -37,6 +39,7 @@ export function TopBar() {
       </div>
       <BodySwitcher />
       <SatelliteSearch />
+      <ViewSwitcher />
       <div className={styles.right}>
         <DataStatus />
         <button
@@ -85,4 +88,43 @@ function WallClocks() {
 
 function Logo() {
   return <img className={styles.logo} src={`${import.meta.env.BASE_URL}logo.webp`} width={32} height={32} alt="" />;
+}
+
+const VIEWS: { id: ViewMode; label: string; icon: typeof Map }[] = [
+  { id: 'split', label: 'Оба вида', icon: Columns2 },
+  { id: '3d', label: 'Глобус', icon: Globe2 },
+  { id: '2d', label: 'Карта', icon: Map },
+];
+const VIEW_IDS = VIEWS.map((v) => v.id);
+
+function ViewSwitcher() {
+  const view = useAppStore((s) => s.view);
+  const setView = useAppStore((s) => s.setView);
+  return (
+    <div
+      className={styles.switcher}
+      data-chrome=""
+      role="tablist"
+      aria-label="Вид"
+      style={{ viewTransitionName: 'view-switcher' }}
+      onKeyDown={(e) => rovingKeyDown(e, VIEW_IDS, view, setView)}
+    >
+      {VIEWS.map(({ id, label, icon: Icon }) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-label={label}
+          title={label}
+          aria-selected={view === id}
+          tabIndex={rovingTabIndex(view === id)}
+          className={styles.tab}
+          onClick={() => setView(id)}
+        >
+          <Icon size={16} />
+          <span>{label}</span>
+        </button>
+      ))}
+    </div>
+  );
 }

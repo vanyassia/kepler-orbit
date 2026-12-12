@@ -30,6 +30,8 @@ export function SatelliteSearch({ className }: { className?: string }) {
   const setRecord = useAppStore((s) => s.setRecord);
   const body = useAppStore((s) => s.body);
   const earth = body === 'earth';
+  const custom = useAppStore((s) => s.customSats);
+  const favorites = useAppStore((s) => s.favorites);
 
   const needle = query.trim().toLowerCase();
   const remoteQuery = open && earth && !/[а-яё]/i.test(needle) && (needle.length >= 2 || /^\d+$/.test(needle)) ? needle : '';
@@ -66,12 +68,26 @@ export function SatelliteSearch({ className }: { className?: string }) {
   const catalog: Popular[] = earth
     ? POPULAR_GROUPS.flatMap((g) => g.satellites.map((s) => ({ kind: 'popular' as const, ...s, group: g.label })))
     : ORBITERS.filter((o) => o.body === body).map((o) => ({ kind: 'popular', noradId: o.naifId, title: o.title, note: o.note }));
+  const starred: Popular[] = favorites.filter((f) => f.body === body).map((f) => ({
+    kind: 'popular', noradId: f.id, title: f.title, group: 'Избранное',
+    note: catalog.find((p) => p.noradId === f.id)?.note ?? 'Сохранённый спутник',
+  }));
+  const mine: Popular[] = custom.filter((c) => c.body === body).map((c) => ({
+    kind: 'popular', noradId: c.id, title: c.name, group: 'Свои спутники', note: 'Своя орбита',
+  }));
+  const ordered = [...starred, ...mine, ...catalog.filter((p) => !starred.some((f) => f.noradId === p.noradId))];
   const matches = (p: Popular) => `${p.title} ${p.note} ${p.group ?? ''} ${p.noradId}`.toLowerCase().includes(needle);
-  const local = needle ? catalog.filter(matches) : catalog;
+  const local = needle ? ordered.filter(matches) : ordered;
   // Сначала свой список с русскими названиями, затем остальное из каталога CelesTrak
   const known = new Set(local.map((p) => p.noradId));
   const remote: Item[] = (currentSearch?.items ?? []).filter((r) => !known.has(r.elements.noradId)).map((record) => ({ kind: 'result', record }));
   const items: Item[] = [...local, ...remote];
+
+  useEffect(() => {
+    setActive(0);
+    setQuery('');
+    setOpen(false);
+  }, [body]);
 
   const choose = (item: Item) => {
     if (item.kind === 'popular') void loadNorad(item.noradId, body);
@@ -123,21 +139,7 @@ export function SatelliteSearch({ className }: { className?: string }) {
           name="satellite"
           enterKeyHint="search"
           value={query}
-          placeholder={
-            matchMedia('(max-width: 720px)').matches
-              ? 'Поиск'
-              : earth
-                ? 'МКС, Метеор, HST, 25544…'
-                : body === 'moon'
-                  ? 'LRO, Danuri…'
-                  : body === 'venus'
-                    ? 'Venus Express, Акацуки…'
-                    : body === 'saturn'
-                      ? 'Энцелад, Титан…'
-                      : body === 'mercury'
-                        ? 'MESSENGER…'
-                        : 'MRO, TGO, Hope…'
-          }
+          placeholder="Поиск"
           onChange={(e) => {
             setQuery(e.target.value);
             setActive(0);
@@ -155,6 +157,7 @@ export function SatelliteSearch({ className }: { className?: string }) {
           autoComplete="off"
           spellCheck={false}
         />
+        {!query && <span className={styles.hint} aria-hidden="true">Поиск спутника</span>}
         <kbd className={styles.kbd} aria-hidden="true">Alt+/</kbd>
       </label>
 

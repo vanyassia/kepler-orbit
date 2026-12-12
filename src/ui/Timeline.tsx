@@ -1,17 +1,19 @@
-import { Pause, Play, RotateCcw } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { ChevronDown, Pause, Play, RotateCcw, StepBack, StepForward } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useThrottledSimTime, useWallClock } from '../hooks/useSimClock';
 import { historicFlight } from '../data/historicOrbiters';
 import { archiveWindow } from '../data/orbiters';
-import { ascendingNodeTimes } from '../physics/propagate';
+import { propagate } from '../physics/propagate';
 import { SPEEDS, useAppStore } from '../state/store';
 import styles from './Timeline.module.css';
-import { fmtDateTime, fmtOffset, fmtTime, ZONE_LABELS } from './format';
+import { fmt, fmtDateTime, fmtOffset, fmtTime, ZONE_LABELS } from './format';
 import { rovingKeyDown, rovingTabIndex } from './roving';
+import { satelliteTitle } from './satelliteTitle';
+import { SheetHandle } from './SheetHandle';
+import { HOUR, orbitMarks, timeTicks, timeWindow } from './timelineScale';
 
-const HALF_WINDOW_MS = 24 * 3_600_000;
+const labels = { node: 'Начало витка', peri: 'Перицентр', apo: 'Апоцентр' };
 
-/** Управление временем: пауза, скорость, ползунок ±24 ч с засечками витков, возврат к «сейчас». */
 export function Timeline() {
   const t = useThrottledSimTime(80);
   const now = useWallClock();
@@ -21,140 +23,171 @@ export function Timeline() {
   const zone = useAppStore((s) => s.displayZone);
   const referenceZone = zone === 'UTC' ? 'MSK' : 'UTC';
   const clock = fmtDateTime(t, zone);
-  const { setPlaying, setSpeed, setSimTime, resetToNow } = useAppStore.getState();
+  const { setPlaying, setSpeed, setSimTime, stepTime, resetToNow } = useAppStore.getState();
 
-  // Окно шкалы — 48 ч; если время симуляции вышло за край, окно перецентрируется
-  const [center, setCenter] = useState(() => Date.now());
-  useEffect(() => {
-    if (Math.abs(t - center) > HALF_WINDOW_MS) setCenter(t);
-  }, [t, center]);
   const historical = archiveWindow(orbit?.elements.body, orbit?.elements.noradId);
   const flight = historicFlight(orbit?.elements.noradId ?? 0);
-  const start = historical?.startMs ?? Math.max(flight?.startMs ?? -Infinity, center - HALF_WINDOW_MS);
-  const end = historical?.endMs ?? Math.max(center, start) + HALF_WINDOW_MS;
+  const [hours, setHours] = useState(3);
+  const [center, setCenter] = useState(t);
+  const { start, end } = historical
+    ? { start: historical.startMs, end: historical.endMs }
+    : timeWindow(center, hours * HOUR, flight?.startMs);
   const span = end - start;
-  const sliderStep = 30_000;
-  const sliderMax = Math.ceil(span / sliderStep);
-  const sliderValue = t >= end ? sliderMax : Math.floor(Math.max(0, t - start) / sliderStep);
-
-  const nodes = useMemo(() => (orbit ? ascendingNodeTimes(orbit, start, start + span) : []), [orbit, start, span]);
-  // При очень коротком периоде засечек слишком много — прореживаем
-  const shown = useMemo(() => {
-    const step = Math.max(1, Math.ceil(nodes.length / 40));
-    return nodes.filter((_, k) => k % step === 0);
-  }, [nodes]);
-  // Засечки на пройденной (янтарной) части шкалы — янтарные, впереди — голубые
-  const marks = shown.map((n) => (
-    <span key={n} className={styles.node} data-passed={n <= t || undefined} style={{ left: `${((n - start) / span) * 100}%` }} />
-  ));
-
-  // Пока бегунок тянут, он показан стеклянной линзой
-  const [dragging, setDragging] = useState(false);
   useEffect(() => {
-    if (!dragging) return;
-    const stop = () => setDragging(false);
-    window.addEventListener('pointerup', stop);
-    window.addEventListener('pointercancel', stop);
-    return () => {
-      window.removeEventListener('pointerup', stop);
-      window.removeEventListener('pointercancel', stop);
-    };
-  }, [dragging]);
+    if (t < start || t > end) setCenter(t);
+  }, [t, start, end]);
 
+  const track = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const [hover, setHover] = useState<number | null>(null);
+  useEffect(() => {
+    const el = track.current!;
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(el);
+    // Вне шкалы прокрутка не меняет момент. Масштаб страницы остаётся у браузера.
+    const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey || !el.clientWidth) return;
+      e.preventDefault();
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientWidth : 1;
+      stepTime(delta * unit * span / el.clientWidth);
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', wheel);
+      observer.disconnect();
+    };
+  }, [stepTime, span]);
+
+  const ticks = useMemo(() => timeTicks(start, end, width).map((ms) => ({
+    ms,
+    text: (span > 24 * HOUR ? fmtDateTime(ms, zone, false).slice(0, 5) + ' ' : '') + fmtTime(ms, zone).slice(0, 5),
+  })), [start, end, span, width, zone]);
+  const marks = useMemo(() => orbit ? orbitMarks(orbit, start, end, width) : [], [orbit, start, end, width]);
+  const position = Math.max(start, Math.min(end, t));
+  const left = (ms: number) => `${100 * (ms - start) / span}%`;
   const live = !historical && !flight && playing && speed === 1 && Math.abs(t - now) < 3000;
-  const offsetH = (t - now) / 3_600_000;
+  const offsetH = (t - now) / HOUR;
+  const hoveredMs = hover === null ? null : start + hover * span;
+  const near = hoveredMs === null ? null : marks.find((m) => Math.abs(m.time - hoveredMs) * width / span < 5);
+  const forecast = hoveredMs !== null && orbit ? propagate(orbit, hoveredMs) : null;
+  const mobile = useMobileSummary();
+  const state = mobile && orbit ? propagate(orbit, t) : null;
+  const resetLabel = historical || flight ? 'В начало' : 'Сейчас';
 
   return (
     <footer className={styles.bar} data-chrome="">
-      <button
-        type="button"
-        className={styles.play}
-        onClick={() => setPlaying(!playing)}
-        aria-label={playing ? 'Пауза' : 'Пуск'}
-        title={playing ? 'Пауза (пробел)' : 'Пуск (пробел)'}
-      >
-        {playing ? <Pause size={18} /> : <Play size={18} />}
-      </button>
-
+      {mobile && (
+        <SheetHandle expanded={false} className={styles.summary}>
+          <strong translate="no">{orbit ? satelliteTitle(orbit.elements).title : 'Спутник'}</strong>
+          {state && <><span>{fmt(state.h, 1)} км</span><span>{fmt(state.V, 3)} км/с</span></>}
+        </SheetHandle>
+      )}
+      <div className={styles.playback}>
+        <button type="button" className={styles.step} aria-label="На минуту назад" title="На минуту назад" onClick={() => stepTime(-60000)}><StepBack size={16} /></button>
+        <button type="button" className={styles.play} onClick={() => setPlaying(!playing)}
+          aria-label={playing ? 'Пауза' : 'Пуск'} title={playing ? 'Пауза (пробел)' : 'Пуск (пробел)'}>
+          {playing ? <Pause size={17} /> : <Play size={17} />}
+        </button>
+        <button type="button" className={styles.step} aria-label="На минуту вперёд" title="На минуту вперёд" onClick={() => stepTime(60000)}><StepForward size={16} /></button>
+      </div>
       <div className={styles.speeds} role="radiogroup" aria-label="Скорость симуляции" onKeyDown={(e) => rovingKeyDown(e, SPEEDS, speed as (typeof SPEEDS)[number], setSpeed)}>
         {SPEEDS.map((s) => (
-          <button
-            key={s}
-            type="button"
-            role="radio"
-            aria-checked={speed === s}
-            tabIndex={rovingTabIndex(speed === s)}
-            className={styles.speed}
-            onClick={() => setSpeed(s)}
-          >
-            ×{s}
-          </button>
+          <button key={s} type="button" role="radio" aria-checked={speed === s}
+            tabIndex={rovingTabIndex(speed === s)} onClick={() => setSpeed(s)}>×{s}</button>
         ))}
       </div>
-
+      <label className={styles.mobileSpeed}>
+        <select value={speed} aria-label="Скорость симуляции" onChange={(e) => setSpeed(Number(e.target.value))}>
+          {SPEEDS.map((s) => <option key={s} value={s}>×{s}</option>)}
+        </select>
+        <ChevronDown size={13} />
+      </label>
       <div className={styles.scrub}>
-        <div className={styles.track} style={{ '--p': Math.min(1, Math.max(0, (t - start) / span)) } as React.CSSProperties}>
-          <span className={styles.fill} aria-hidden="true" />
-          {marks}
-          {now >= start && now <= start + span && (
-            <span className={styles.nowMark} style={{ left: `${((now - start) / span) * 100}%` }} title="Сейчас" />
-          )}
-          <input
-            type="range"
-            className={styles.range}
-            min={0}
-            max={sliderMax}
-            step={1}
-            value={sliderValue}
-            onChange={(e) => setSimTime(Math.min(end, start + Number(e.target.value) * sliderStep))}
-            aria-label="Время симуляции"
-            aria-valuetext={`${clock} ${zone === 'local' ? 'местное время' : ZONE_LABELS[zone]}`}
-            onPointerDown={() => setDragging(true)}
-          />
-          <span className={styles.thumb} data-active={dragging || undefined} aria-hidden="true" />
-        </div>
-        <div className={styles.scale}>
-          <span className="num">{fmtDateTime(start, zone, false)}</span>
-          <span className={styles.legend}>
-            <i className={styles.legendNode} /> начало витка
-          </span>
-          <span className="num">{fmtDateTime(start + span, zone, false)}</span>
-        </div>
-      </div>
-
-      <div className={styles.readout}>
-        <div className={styles.time}>
-          {clock} <span className={styles.clockZone} title={zone === 'local' ? 'Местное время' : undefined}>{ZONE_LABELS[zone]}</span>
-        </div>
-        <div className={styles.sub}>
-          <span className="num">{ZONE_LABELS[referenceZone]} {fmtTime(t, referenceZone)}</span>
-          {!historical && !flight && !live && Math.abs(offsetH) >= 0.01 && (
-            <span className={styles.offset}>
-              {' '}
-              {offsetH > 0 ? '+' : '−'}
-              {fmtOffset(offsetH)}
+        <div ref={track} className={styles.track}
+          onPointerMove={(e) => {
+            if (e.pointerType === 'touch') return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            setHover(Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)));
+          }}
+          onPointerLeave={() => setHover(null)}
+          onPointerCancel={() => setHover(null)}>
+          <div className={styles.fill} style={{ width: left(position) }} />
+          {ticks.map(({ ms, text }) => (
+            <span key={ms} className={styles.tick} style={{ left: left(ms) }} aria-hidden="true">
+              {text}
             </span>
+          ))}
+          {marks.map((m) => (
+            <span key={m.kind + m.time} className={styles[m.kind]} style={{ left: left(m.time) }} aria-hidden="true" />
+          ))}
+          {now >= start && now <= end && <span className={styles.nowMark} style={{ left: left(now) }} />}
+          <input type="range" className={styles.range} min={0} max={span} step={1}
+            value={Math.round(position - start)}
+            onChange={(e) => setSimTime(start + Number(e.target.value))}
+            onKeyDown={(e) => {
+              if (['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp'].includes(e.key)) {
+                e.preventDefault();
+                stepTime((e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 1) * (e.shiftKey ? HOUR : 60000));
+              }
+            }}
+            aria-label="Время симуляции"
+            aria-valuetext={`${clock} ${zone === 'local' ? 'местное время' : ZONE_LABELS[zone]}`} />
+          <span className={styles.thumb} style={{ left: left(position) }} aria-hidden="true" />
+          {hoveredMs !== null && (
+            <div className={styles.tip} style={{ '--position': left(hoveredMs) } as React.CSSProperties}>
+              {near && <span>{labels[near.kind]} · {fmtTime(near.time, zone)}</span>}
+              {fmtDateTime(hoveredMs, zone)} {ZONE_LABELS[zone]}
+              {forecast && <b>{fmt(forecast.h, 1)} км</b>}
+            </div>
           )}
         </div>
       </div>
-
-      <button
-        type="button"
-        className={styles.nowBtn}
-        onClick={resetToNow}
-        data-live={live || undefined}
-        aria-label={historical ? 'Вернуться к началу витка' : flight ? 'Вернуться к началу полёта' : live ? 'В реальном времени' : 'Вернуться к текущему времени'}
-      >
-        <RotateCcw size={15} aria-hidden="true" />
-        {/* Обе надписи занимают место всегда: ширина кнопки не меняется, и ползунок не растягивается при нажатии */}
-        <span className={styles.nowLabel}>
-          <span hidden={!live || undefined}>В реальном времени</span>
-          <span hidden={live || undefined}>{historical ? 'К началу витка' : flight ? 'К началу полёта' : 'Сейчас'}</span>
-        </span>
+      {!historical && (
+        <label className={styles.zoom} title="Длина шкалы времени">
+          <select aria-label="Длина шкалы времени" value={hours} onChange={(e) => {
+            setHours(Number(e.target.value));
+            setCenter(t);
+          }}>
+            {[1, 3, 12, 48].map((n) => <option key={n} value={n}>{n} ч</option>)}
+          </select>
+          <ChevronDown size={13} />
+        </label>
+      )}
+      <div className={styles.legend}>
+        {(['node', 'peri', 'apo'] as const).map((kind) =>
+          marks.some((m) => m.kind === kind) && <span key={kind}><i className={styles[kind]} />{labels[kind]}</span>)}
+      </div>
+      <div className={styles.readout}>
+        <div className={styles.time}>{clock} <span>{ZONE_LABELS[zone]}</span></div>
+        <div className={styles.sub}>
+          {ZONE_LABELS[referenceZone]} {fmtTime(t, referenceZone)}
+          {!historical && !flight && !live && Math.abs(offsetH) >= 0.01 && (
+            <span> {offsetH > 0 ? '+' : '−'}{fmtOffset(offsetH)}</span>
+          )}
+        </div>
+      </div>
+      <button type="button" className={styles.nowBtn} data-live={live || undefined}
+        onClick={() => { resetToNow(); setCenter(useAppStore.getState().simTime); }}
+        aria-label={historical ? 'Вернуться к началу витка' : flight ? 'Вернуться к началу полёта' : live ? 'В реальном времени' : 'Вернуться к текущему времени'}>
+        {live ? <i /> : <RotateCcw size={14} />}
+        <span>{resetLabel}</span>
       </button>
       <KeyboardShortcuts />
     </footer>
   );
+}
+
+function useMobileSummary() {
+  const query = '(max-width: 720px) and (min-height: 480px)';
+  const [mobile, setMobile] = useState(() => matchMedia(query).matches);
+  useEffect(() => {
+    const media = matchMedia(query);
+    const update = () => setMobile(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  return mobile;
 }
 
 /**
@@ -171,7 +204,7 @@ function KeyboardShortcuts() {
       if (typing || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
       const s = useAppStore.getState();
       if (s.presenting || document.querySelector('dialog[open]')) return;
-      if (e.code === 'Space' && tag !== 'BUTTON') {
+      if (e.code === 'Space' && tag !== 'BUTTON' && tag !== 'SUMMARY') {
         e.preventDefault();
         s.setPlaying(!s.playing);
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {

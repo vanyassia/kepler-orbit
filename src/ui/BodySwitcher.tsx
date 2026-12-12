@@ -4,16 +4,9 @@ import { BODIES, BODY_IDS, type BodyId } from '../physics/bodies';
 import { useAppStore } from '../state/store';
 import { BODY_THUMB } from '../views/assets';
 import styles from './BodySwitcher.module.css';
-import { nextRovingIndex, rovingKeyDown, rovingTabIndex } from './roving';
+import { nextRovingIndex } from './roving';
 
-/** Ширина, на которой ряд из шести кнопок сворачивается в одну кнопку с меню (согласовано с BodySwitcher.module.css). */
-const COMPACT_QUERY = '(max-width: 1220px)';
-
-/**
- * Выбор центрального тела. Диски — настоящие снимки поверхности (уменьшенные копии текстур глобуса),
- * у выбранного — кольцо орбиты. На широком экране показаны все шесть кнопок сразу, при нехватке места —
- * одна кнопка с выбранным телом и выпадающее меню со списком.
- */
+/** В меню показаны уменьшенные копии текстур глобуса. */
 export function BodySwitcher() {
   const body = useAppStore((s) => s.body);
   const selectBody = useAppStore((s) => s.selectBody);
@@ -26,17 +19,13 @@ export function BodySwitcher() {
   const pendingFocusRef = useRef<number | null>(null);
   const menuId = useId();
 
-  // В режиме показа или при расширении окна меню закрывается само
+  // В режиме показа меню закрывается само
   useEffect(() => {
     if (presenting) setOpen(false);
   }, [presenting]);
 
   useEffect(() => {
     if (!open) return;
-    const mq = matchMedia(COMPACT_QUERY);
-    const onResize = () => {
-      if (!mq.matches) setOpen(false);
-    };
     const onDown = (e: PointerEvent) => {
       if (!compactRef.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -49,12 +38,10 @@ export function BodySwitcher() {
       setOpen(false);
       if (compactRef.current?.contains(document.activeElement)) triggerRef.current?.focus();
     };
-    mq.addEventListener('change', onResize);
     document.addEventListener('pointerdown', onDown);
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('keydown', onKey);
     return () => {
-      mq.removeEventListener('change', onResize);
       document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('keydown', onKey);
@@ -70,6 +57,10 @@ export function BodySwitcher() {
   }, [open]);
 
   const openWithFocus = (index: number) => {
+    if (open) {
+      itemRefs.current[index]?.focus();
+      return;
+    }
     pendingFocusRef.current = index;
     setOpen(true);
   };
@@ -104,79 +95,52 @@ export function BodySwitcher() {
   };
 
   return (
-    <>
-      <div
-        className={styles.switcher}
-        role="radiogroup"
-        aria-label="Центральное тело"
-        onKeyDown={(e) => rovingKeyDown(e, BODY_IDS, body, selectBody)}
+    <div className={styles.compact} ref={compactRef}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={styles.trigger}
+        data-body={body}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={menuId}
+        aria-label={`Центральное тело: ${BODIES[body].name}`}
+        title="Выбрать планету или Луну"
+        onClick={() => setOpen((was) => !was)}
+        onKeyDown={onTriggerKeyDown}
       >
-        {BODY_IDS.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={body === id}
-            aria-label={BODIES[id].name}
-            tabIndex={rovingTabIndex(body === id)}
-            className={styles.item}
-            data-body={id}
-            onClick={() => selectBody(id)}
-            title={`Спутники: ${BODIES[id].name}`}
-          >
-            <BodyDisc id={id} />
-            <span className={styles.label}>{BODIES[id].name}</span>
-          </button>
-        ))}
-      </div>
+        <BodyDisc id={body} />
+        <span className={styles.triggerLabel}>{BODIES[body].name}</span>
+        <ChevronDown size={14} className={styles.chevron} aria-hidden="true" />
+      </button>
 
-      <div className={styles.compact} ref={compactRef}>
-        <button
-          ref={triggerRef}
-          type="button"
-          className={styles.trigger}
-          data-body={body}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          aria-controls={menuId}
-          aria-label={`Центральное тело: ${BODIES[body].name}`}
-          title="Выбрать планету или Луну"
-          onClick={() => setOpen((was) => !was)}
-          onKeyDown={onTriggerKeyDown}
-        >
-          <BodyDisc id={body} />
-          <span className={styles.triggerLabel}>{BODIES[body].name}</span>
-          <ChevronDown size={14} className={styles.chevron} aria-hidden="true" />
-        </button>
-
-        {open && (
-          <div id={menuId} role="menu" aria-label="Центральное тело" className={styles.menu} onKeyDown={onMenuKeyDown}>
-            {BODY_IDS.map((id, idx) => {
-              const selected = body === id;
-              return (
-                <button
-                  key={id}
-                  ref={(el) => {
-                    itemRefs.current[idx] = el;
-                  }}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={selected}
-                  tabIndex={-1}
-                  className={styles.menuItem}
-                  data-body={id}
-                  onClick={(e) => choose(id, e.detail === 0)}
-                >
-                  <BodyDisc id={id} />
-                  <span className={styles.menuName}>{BODIES[id].name}</span>
-                  {selected && <Check size={14} className={styles.check} aria-hidden="true" />}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </>
+      {open && (
+        <div id={menuId} role="menu" aria-label="Центральное тело" className={styles.menu} onKeyDown={onMenuKeyDown}>
+          {BODY_IDS.map((id, idx) => {
+            const selected = body === id;
+            return (
+              <button
+                key={id}
+                ref={(el) => {
+                  itemRefs.current[idx] = el;
+                }}
+                type="button"
+                role="menuitemradio"
+                aria-checked={selected}
+                tabIndex={-1}
+                className={styles.menuItem}
+                data-body={id}
+                onClick={(e) => choose(id, e.detail === 0)}
+              >
+                <BodyDisc id={id} />
+                <span className={styles.menuName}>{BODIES[id].name}</span>
+                {selected && <Check size={14} className={styles.check} aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 

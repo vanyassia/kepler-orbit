@@ -12,7 +12,8 @@ import { PASS_DAYS_OPTIONS, PASS_RADIUS_OPTIONS, useAppStore } from '../state/st
 import { Revolutions, revolutionColor, trackSpan } from '../views/trackCache';
 import { fmt, fmtDateTime, fmtDuration, fmtLat, fmtLon, ZONE_LABELS } from './format';
 import styles from './PassFinder.module.css';
-import { drawerSidebar, goToPass, usePassSearch } from './usePassSearch';
+import { drawerSidebar } from '../state/displayPreferences';
+import { goToPass, usePassSearch } from './usePassSearch';
 
 /** Список уже на час отстал от времени модели — предлагаем искать заново. */
 const STALE_MS = 3_600_000;
@@ -156,7 +157,7 @@ function PassChipContent({ search }: { search: NonNullable<ReturnType<typeof use
   const showList = () => {
     const st = useAppStore.getState();
     const drawer = drawerSidebar();
-    if (drawer) st.setSidebarOpen(true);
+    st.setSidebarOpen(true);
     // Панель на телефоне выезжает 220 мс — прокручиваем, когда она уже на месте
     setTimeout(() => {
       document.getElementById('passes-h')?.focus({ preventScroll: true });

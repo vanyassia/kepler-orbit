@@ -1,61 +1,60 @@
 .bar {
   grid-area: time;
-  display: flex;
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'scrub scrub scrub scrub zoom'
+    'play speeds legend clock now';
   align-items: center;
-  gap: var(--sp-4);
-  padding: 0 max(var(--sp-4), env(safe-area-inset-right)) env(safe-area-inset-bottom) max(var(--sp-4), env(safe-area-inset-left));
+  gap: 2px 14px;
+  padding: 4px max(16px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   border-top: 1px solid var(--line);
   background: var(--bg-1);
   min-width: 0;
 }
 
-/*
- * Кнопка «Пуск» — прозрачное стекло без цвета, как кнопки плеера в iOS: тонкая светлая кромка сверху,
- * лёгкое отражение снизу и мягкая тень. Значок сплошной, а не контурный.
- */
-.play {
+.playback {
+  grid-area: play;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.play, .step {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  flex: none;
-  border: 0;
+  padding: 0;
+  width: 30px;
+  height: 36px;
+  border: none;
+  color: var(--text-1);
+  background: transparent;
+}
+
+.play {
+  width: 36px;
+  background: var(--sat);
+  color: var(--bg-0);
   border-radius: 50%;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.05));
-  backdrop-filter: blur(20px) saturate(1.6);
-  box-shadow:
-    inset 0 1px 0.5px rgb(255 255 255 / 0.4),
-    inset 0 -0.5px 0.5px rgb(255 255 255 / 0.12),
-    inset 0 0 0 0.5px rgb(255 255 255 / 0.16),
-    0 4px 12px rgb(0 0 0 / 0.35);
-  color: var(--text-0);
-  transition:
-    transform 220ms cubic-bezier(0.3, 1.4, 0.5, 1),
-    background-color var(--dur) var(--ease);
+  transition: transform var(--dur), background var(--dur);
 }
 
-.play svg {
-  fill: currentColor;
-}
-
-.play:hover {
-  background-color: rgb(255 255 255 / 0.06);
-}
-
-.play:active {
-  transform: scale(0.92);
-}
+.play svg, .step svg { fill: currentColor; }
+.play:hover { background: var(--sun); }
+.play:active { transform: scale(0.94); }
+.step:hover { color: var(--text-0); }
 
 .speeds {
+  grid-area: speeds;
   display: flex;
-  flex: none;
   padding: 2px;
   border: 1px solid var(--line);
   border-radius: var(--r-control);
   background: var(--bg-0);
 }
 
-.speed {
+.speeds button {
   height: 28px;
   padding: 0 9px;
   border: 0;
@@ -67,277 +66,211 @@
   font-variant-numeric: tabular-nums;
 }
 
-.speed:hover {
-  color: var(--text-0);
-}
-
-.speed[aria-checked='true'] {
-  background: var(--bg-3);
-  color: var(--sat);
-}
+.speeds button:hover { color: var(--text-0); }
+.speeds button[aria-checked='true'] { background: var(--bg-3); color: var(--sat); }
 
 .scrub {
-  flex: 1;
-  min-width: 120px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  grid-area: scrub;
+  padding: 0 10px;
+  min-width: 0;
 }
 
 .track {
-  /* Ширина невидимого бегунка: центр видимого ходит так же, от --tw/2 до края минус --tw/2 */
-  --tw: 22px;
-  --x: calc(var(--tw) / 2 + (100% - var(--tw)) * var(--p, 0.5));
+  --tw: 20px;
   position: relative;
-  height: 20px;
+  height: 42px;
+  user-select: none;
 }
 
-.track::before {
+.track::before, .fill {
+  position: absolute;
+  content: '';
+  left: 0;
+  top: 28px;
+  width: 100%;
+  height: 2px;
+  background: var(--line-strong);
+}
+
+.fill { background: var(--sat); }
+
+.tick {
+  position: absolute;
+  top: 1px;
+  font: var(--fs-note)/1.2 var(--font-data);
+  color: var(--text-1);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.tick::after {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 4px;
-  margin-top: -2px;
-  border-radius: 2px;
-  background: var(--bg-3);
+  top: 16px;
+  left: 50%;
+  height: 7px;
+  width: 1px;
+  background: var(--text-2);
 }
 
-.node {
+.node, .peri, .apo, .nowMark {
   position: absolute;
-  top: 3px;
-  width: 1px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.node, .nowMark {
+  top: 22px;
+  width: 2px;
   height: 14px;
   background: var(--orbit);
-  opacity: 0.55;
-  pointer-events: none;
 }
 
-.node[data-passed] {
-  background: var(--sat);
+.nowMark { background: var(--ok); }
+
+.peri, .apo {
+  top: 33px;
+  border-inline: 4px solid transparent;
+  border-bottom: 5px solid var(--text-1);
 }
 
-.nowMark {
-  position: absolute;
-  top: 0;
-  width: 2px;
-  height: 20px;
-  margin-left: -1px;
-  border-radius: 1px;
-  background: var(--ok);
-  pointer-events: none;
+.apo {
+  top: 20px;
+  border-bottom: 0;
+  border-top: 5px solid var(--text-1);
 }
 
 .range {
-  touch-action: none;
   position: absolute;
-  inset: 0;
-  width: 100%;
+  top: 0;
+  left: calc(-0.5 * var(--tw));
+  width: calc(100% + var(--tw));
+  height: 100%;
   margin: 0;
-  background: transparent;
   appearance: none;
+  background: transparent;
+  touch-action: none;
   cursor: pointer;
 }
 
-.range::-webkit-slider-runnable-track {
-  height: 20px;
-  background: transparent;
-}
-
-.range::-moz-range-track {
-  height: 20px;
-  background: transparent;
-}
-
-/* Невидимый бегунок самого ползунка: им пользуются мышь, палец и клавиатура, а виден стеклянный .thumb */
 .range::-webkit-slider-thumb {
   appearance: none;
   width: var(--tw);
-  height: 28px;
+  height: 34px;
   background: transparent;
 }
 
 .range::-moz-range-thumb {
   width: var(--tw);
-  height: 28px;
-  border: 0;
+  height: 34px;
+  border: none;
   background: transparent;
 }
 
-/* Пройденная часть шкалы — янтарная, до центра бегунка */
-.fill {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: var(--x);
-  height: 4px;
-  margin-top: -2px;
-  border-radius: 2px;
-  background: var(--sat);
-  pointer-events: none;
-}
-
-/*
- * Бегунок как в iOS, только вертикальный: в покое — светлая капсула; пока его тянут, она вырастает
- * в прозрачную стеклянную линзу; шкала и засечки просвечивают сквозь неё как есть.
- */
 .thumb {
   position: absolute;
-  left: var(--x);
-  top: 50%;
-  width: 14px;
-  height: 22px;
-  overflow: hidden;
-  border-radius: 999px;
+  top: 29px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
   transform: translate(-50%, -50%);
-  background: linear-gradient(180deg, #ffffff, #dde3ea);
-  box-shadow:
-    inset 0 -1px 1px rgb(0 0 0 / 0.12),
-    0 0 0 0.5px rgb(0 0 0 / 0.35),
-    0 2px 6px rgb(0 0 0 / 0.45);
+  background: var(--sat);
+  border: 2px solid var(--bg-1);
+  box-shadow: 0 0 0 1px var(--sat);
   pointer-events: none;
-  transition:
-    width 260ms cubic-bezier(0.3, 1.35, 0.5, 1),
-    height 260ms cubic-bezier(0.3, 1.35, 0.5, 1),
-    background 200ms var(--ease),
-    box-shadow 200ms var(--ease);
+  transition: box-shadow var(--dur);
 }
 
-/* Блик стекла сверху */
-.thumb::after {
-  content: '';
+.range:active + .thumb, .range:hover + .thumb {
+  box-shadow: 0 0 0 1px var(--sat), 0 0 0 6px var(--sat-dim);
+}
+
+.tip {
   position: absolute;
-  inset: 1px 2px auto;
-  height: 45%;
-  border-radius: 999px 999px 40% 40%;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.35), transparent);
-  opacity: 0;
-  transition: opacity 160ms var(--ease);
+  bottom: 100%;
+  translate: -50% 0;
+  width: 208px;
+  left: clamp(90px, var(--position), 100% - 90px);
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  background: var(--bg-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  text-align: center;
+  font: var(--fs-caption)/1.4 var(--font-data);
+  pointer-events: none;
+  z-index: 25;
+}
+.tip b { color: var(--sat); }
+.tip span { color: var(--orbit); }
+
+.zoom, .mobileSpeed {
+  position: relative;
+  justify-self: end;
+  grid-area: zoom;
 }
 
-.thumb[data-active] {
-  width: 26px;
-  height: 36px;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.03));
-  backdrop-filter: blur(1.5px) brightness(1.15);
-  box-shadow:
-    inset 0 1.5px 1px rgb(255 255 255 / 0.55),
-    inset 0 -1px 1px rgb(255 255 255 / 0.25),
-    inset 0 0 0 1px rgb(255 255 255 / 0.14),
-    inset 0 0 10px rgb(255 255 255 / 0.08),
-    0 0 0 0.5px rgb(0 0 0 / 0.4),
-    0 8px 18px -4px rgb(0 0 0 / 0.6);
+.mobileSpeed { display: none; grid-area: speed; }
+
+.bar select {
+  appearance: none;
+  font: 500 13px var(--font-ui);
+  color: var(--text-1);
+  background: var(--bg-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  padding: 0 20px 0 10px;
+  height: 32px;
+  min-width: 64px;
+  cursor: pointer;
 }
 
-.thumb[data-active]::after {
-  opacity: 1;
-}
-
-.range:focus-visible ~ .thumb {
-  outline: 2px solid var(--orbit);
-  outline-offset: 2px;
-}
-
-/* Просьба системы убрать прозрачность: сплошные кнопка и бегунок, стекла нет */
-@media (prefers-reduced-transparency: reduce) {
-  .play {
-    background: var(--bg-3);
-    backdrop-filter: none;
-  }
-  .thumb[data-active] {
-    background: linear-gradient(180deg, #ffffff, #dde3ea);
-    backdrop-filter: none;
-  }
-  .thumb[data-active]::after {
-    opacity: 0;
-  }
-}
-
-/* Сенсорные экраны: ползунок выше видимой дорожки и с широким бегунком */
-@media (pointer: coarse) {
-  .track {
-    --tw: 30px;
-  }
-
-  .range {
-    inset: -10px 0;
-    height: 40px;
-  }
-}
-
-.scale {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--sp-3);
+.bar select + svg {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
   color: var(--text-2);
-  font-size: var(--fs-note);
-  line-height: 1.2;
 }
 
 .legend {
+  grid-area: legend;
   display: flex;
-  align-items: center;
-  gap: 5px;
+  justify-content: center;
+  gap: 14px;
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  white-space: nowrap;
 }
+.legend span { display: flex; align-items: center; gap: 5px; }
+.legend i { position: static; transform: none; }
 
-.legendNode {
-  display: inline-block;
-  width: 1px;
-  height: 9px;
-  background: var(--orbit);
-}
-
-/* Ширина часов постоянная: смещение «−4,6 ч» не должно укорачивать ползунок рядом */
 .readout {
-  flex: none;
-  width: 12.5rem;
+  grid-area: clock;
+  width: 206px;
   text-align: end;
   white-space: nowrap;
 }
 
-/* Часы — Tektur с цифрами одной ширины: главное число нижней панели */
 .time {
-  font-family: var(--font-display);
-  font-size: var(--fs-title);
-  font-weight: 500;
+  font: 500 var(--fs-title)/1.25 var(--font-display);
   font-variant-numeric: tabular-nums;
-  line-height: 1.25;
 }
 
-.sub {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--text-2);
-  font-size: var(--fs-micro);
-}
-
-/* Обе надписи кнопки в одной ячейке: кнопка всегда шириной с длинную, видна одна */
-.nowLabel {
-  display: grid;
-}
-
-.nowLabel > span {
-  grid-area: 1 / 1;
-  text-align: center;
-}
-
-.nowLabel > span[hidden] {
-  display: block;
-  visibility: hidden;
-}
-
-.offset {
-  color: var(--sat);
-}
+.sub, .time span { color: var(--text-2); font: var(--fs-caption)/1.35 var(--font-data); }
+.sub span { color: var(--sat); }
 
 .nowBtn {
+  grid-area: now;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  flex: none;
   height: 34px;
-  padding: 0 var(--sp-3);
+  min-width: 88px;
+  padding: 0 10px;
   border: 1px solid var(--line-strong);
   border-radius: var(--r-control);
   background: transparent;
@@ -345,77 +278,89 @@
   font-size: var(--fs-caption);
 }
 
-.nowBtn:hover {
-  border-color: var(--text-2);
+.nowBtn:hover { border-color: var(--text-2); }
+.nowBtn[data-live] { color: var(--ok); border-color: rgb(61 220 151 / 0.35); }
+.nowBtn i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+@container (max-width: 990px) {
+  .legend { display: none; }
 }
 
-.nowBtn[data-live] {
-  border-color: rgb(61 220 151 / 0.4);
-  color: var(--ok);
+@media (min-width: 1101px) and (max-width: 1200px), (max-width: 920px) {
+  .speeds button { padding: 0 6px; }
+  .bar { column-gap: 8px; }
+  .step { display: none; }
 }
 
-@media (max-width: 1100px) {
-  .legend {
-    display: none;
-  }
-}
-
-/*
- * Узкий экран (телефон): три строки во всю ширину — время и «Сейчас»; пауза рядом с ползунком, как в плеере;
- * скорости — ровная полоса из шести одинаковых кнопок
- */
 @media (max-width: 860px) {
   .bar {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
     grid-template-areas:
-      'clock clock now'
-      'play scrub scrub'
-      'speeds speeds speeds';
+      'summary summary summary summary'
+      'clock clock zoom now'
+      'play scrub scrub speed';
+    padding: 4px max(12px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+
+  .summary {
+    grid-area: summary;
+    display: flex;
     align-items: center;
-    gap: var(--sp-2) var(--sp-3);
-    padding: var(--sp-2) max(var(--sp-3), env(safe-area-inset-right)) max(var(--sp-2), env(safe-area-inset-bottom)) max(var(--sp-3), env(safe-area-inset-left));
-  }
-  .play {
-    grid-area: play;
-    width: 36px;
-    height: 36px;
-  }
-  .speeds {
-    grid-area: speeds;
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .speed {
-    padding: 0;
-  }
-  .scrub {
-    grid-area: scrub;
+    justify-content: space-between;
+    gap: 8px;
+    position: relative;
     min-width: 0;
+    padding: 10px 0 2px;
+    height: 42px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: transparent;
+    touch-action: none;
   }
-  .readout {
-    grid-area: clock;
-    width: auto;
-    text-align: start;
+
+  .summary::before {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 36px;
+    height: 4px;
+    background: var(--text-2);
+    border-radius: 2px;
   }
-  .nowBtn {
-    grid-area: now;
+
+  .summary strong {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font: 600 16px var(--font-display);
   }
-  .scale {
-    display: none;
+
+  .summary span {
+    flex: none;
+    color: var(--text-1);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
   }
+  .summary span:first-of-type { margin-left: auto; }
+  .speeds, .sub { display: none; }
+  .mobileSpeed { display: block; }
+  .bar select { height: 40px; }
+  .mobileSpeed select { min-width: 76px; color: var(--sat); }
+  .readout { text-align: start; width: auto; }
+  .time { font-size: 14px; }
+  .play { width: 40px; height: 40px; }
+  .tip { display: none; }
 }
 
-.clockZone {
-  color: var(--text-2);
-  font-size: var(--fs-micro);
+@media (max-width: 420px) {
+  .nowBtn { min-width: 76px; padding: 0 3px; gap: 4px; }
+  .nowBtn svg { display: none; }
 }
-
-@media (max-width: 480px) {
-  .nowLabel {
-    display: none;
-  }
-  .sub {
-    display: none;
-  }
+@media (max-width: 365px) {
+  .bar { column-gap: 4px; padding-inline: 8px; }
+  .bar select { min-width: 54px; padding-left: 6px; }
+  .time { font-size: 12px; }
+  .time span { font-size: 10px; }
 }

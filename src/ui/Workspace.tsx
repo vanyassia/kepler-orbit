@@ -1,9 +1,8 @@
-import { Cloud, Columns2, Globe2, Map, Mountain, RotateCw, Satellite, SatelliteDish } from 'lucide-react';
+import { Cloud, Map, Mountain, RotateCw, Satellite, SatelliteDish } from 'lucide-react';
 import { lazy, Suspense, useDeferredValue, useRef, ViewTransition } from 'react';
 import { isCustomId } from '../data/custom';
 import { satelliteTitle } from './satelliteTitle';
 import { DEFAULT_SATELLITE } from '../data/orbiters';
-import type { ViewMode } from '../state/store';
 import { useAppStore } from '../state/store';
 import { ErrorBoundary } from './ErrorBoundary';
 import { RecordingChip } from './RecordingChip';
@@ -17,13 +16,6 @@ const GlobeView = lazy(() => import('../views/globe3d/GlobeView').catch((error: 
   return { default: GlobeLoadFailed };
 }));
 const MapView = lazy(() => import('../views/map2d/MapView'));
-
-const VIEWS: { id: ViewMode; label: string; icon: typeof Map }[] = [
-  { id: 'split', label: 'Оба вида', icon: Columns2 },
-  { id: '3d', label: 'Глобус', icon: Globe2 },
-  { id: '2d', label: 'Карта', icon: Map },
-];
-const VIEW_IDS = VIEWS.map((v) => v.id);
 
 type VenusLayerMode = 'surface' | 'clouds';
 const VENUS_MODES: { id: VenusLayerMode; label: string; hint: string; icon: typeof Cloud }[] = [
@@ -43,7 +35,6 @@ const VENUS_MODE_IDS = VENUS_MODES.map((m) => m.id);
 export function Workspace() {
   const view = useAppStore((s) => s.view);
   const shownView = useDeferredValue(view);
-  const setView = useAppStore((s) => s.setView);
   const hasRecord = useAppStore((s) => !!s.record);
   const error = useAppStore((s) => s.error);
   const loading = useAppStore((s) => s.loading);
@@ -57,30 +48,6 @@ export function Workspace() {
 
   return (
     <div className={styles.workspace} data-view={shownView}>
-      <div
-        className={styles.switcher}
-        data-chrome=""
-        role="tablist"
-        aria-label="Вид"
-        style={{ viewTransitionName: 'view-switcher' }}
-        onKeyDown={(e) => rovingKeyDown(e, VIEW_IDS, view, setView)}
-      >
-        {VIEWS.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-label={label}
-            aria-selected={view === id}
-            tabIndex={rovingTabIndex(view === id)}
-            className={styles.tab}
-            onClick={() => setView(id)}
-          >
-            <Icon size={15} />
-            <span>{label}</span>
-          </button>
-        ))}
-      </div>
       <VenusSurfaceSwitch />
       {!hasRecord && (error || loading) && <EmptyState error={error} />}
       {hasRecord && error && <SelectionError message={error} />}

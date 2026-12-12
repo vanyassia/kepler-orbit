@@ -29,7 +29,7 @@ import { loadBorders, WORLD_W } from './geo';
 import { followStep, lonStep } from './follow';
 import { createNightMasks, updateNightMasks } from './nightMask';
 import type { MapScene, PassZone, View } from './renderMap';
-import { renderBase, renderLines, renderMap, smoothingFor, toScreen, toWorldLonLat } from './renderMap';
+import { COLORS, renderBase, renderLines, renderMap, smoothingFor, toScreen, toWorldLonLat } from './renderMap';
 import styles from './MapView.module.css';
 
 const MAX_ZOOM = 20;
@@ -489,7 +489,7 @@ export default function MapView() {
       // Первый кадр уже готов, можно выгружать карту и записывать видео.
       unregisterSnapshot ??= registerSnapshot('map', {
         canvas: () => useAppStore.getState().view === '3d' ? null : canvas,
-        background: '#081120',
+        background: COLORS.bg,
       });
     };
     const schedule = () => {

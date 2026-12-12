@@ -3,7 +3,7 @@
   grid-area: top;
   display: flex;
   align-items: center;
-  gap: var(--sp-5);
+  gap: var(--sp-4);
   padding: env(safe-area-inset-top) max(var(--sp-4), env(safe-area-inset-right)) 0 max(var(--sp-4), env(safe-area-inset-left));
   border-bottom: 1px solid var(--line);
   background: var(--bg-1);
@@ -15,7 +15,7 @@
   align-items: baseline;
   gap: var(--sp-2);
   flex: none;
-  width: calc(var(--sidebar-w) - var(--sp-4) - var(--sp-5));
+  margin-right: 4px;
 }
 
 .logo {
@@ -32,7 +32,7 @@
 .name {
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 1.0625rem;
+  font-size: 1.25rem;
   letter-spacing: -0.01em;
 }
 
@@ -40,7 +40,7 @@
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: var(--sp-4);
+  gap: 8px;
   /* Поле поиска растёт только в свободное место, поэтому эта группа сжимается, лишь когда поиск
      уже дошёл до своей наименьшей ширины: тогда укорачивается надпись источника (с многоточием) */
   flex: 0 1 auto;
@@ -53,7 +53,7 @@
   width: 36px;
   height: 36px;
   flex: none;
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: var(--r-control);
   background: transparent;
   color: var(--text-1);
@@ -65,11 +65,11 @@
 
 .iconBtn:hover {
   color: var(--text-0);
-  border-color: var(--text-2);
+  background: var(--bg-2);
 }
 
 .panelToggle {
-  display: none;
+  margin-right: -6px;
 }
 
 .exportBtn {
@@ -89,8 +89,8 @@
 }
 
 .panelToggle[aria-expanded='true'] {
-  color: var(--sat);
-  border-color: rgb(255 181 71 / 0.5);
+  color: var(--text-0);
+  background: var(--bg-2);
 }
 
 .clocks {
@@ -109,18 +109,42 @@
   font-size: var(--fs-micro);
 }
 
-/*
- * Шапка уступает место полю поиска по шагам, а не сжимает его:
- * сначала логотип отдаёт запас ширины боковой панели, затем «Показ» и «Выгрузка» остаются значками,
- * чуть сужаются промежутки, а затем плашка источника данных сворачивается в значок (DataStatus.module.css, 1400 px).
- */
-@media (max-width: 1820px) {
-  .brand {
-    width: auto;
-  }
+
+.switcher {
+  flex: none;
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-0);
 }
 
-@media (max-width: 1620px) {
+.tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--text-1);
+  font-size: 13px;
+  font-weight: 500;
+  transition: color var(--dur), background var(--dur);
+}
+
+.tab:hover { color: var(--text-0); }
+
+.tab[aria-selected='true'] {
+  background: var(--bg-3);
+  color: var(--text-0);
+}
+
+.tab[aria-selected='true'] svg { color: var(--orbit); }
+
+@media (max-width: 1540px) {
   .exportBtn {
     width: 36px;
     padding: 0;
@@ -136,41 +160,37 @@
   }
 }
 
-@media (max-width: 1480px) {
-  .bar {
-    gap: var(--sp-4);
-  }
-  .right {
-    gap: var(--sp-3);
-  }
+
+@media (max-width: 1150px) {
+  .bar, .right { gap: var(--sp-2); }
+  .tab { padding: 0 10px; }
+  .clocks { display: none; }
 }
 
-@media (max-width: 1100px) {
-  .panelToggle {
-    display: grid;
-  }
-  .bar {
-    gap: var(--sp-3);
-  }
+@media (max-width: 960px) {
+  .tab span, .name { display: none; }
+  .tab { width: 40px; }
 }
 
-/* Часы есть и в нижней панели: у самой узкой «компьютерной» ширины их место отдаём поиску */
-@media (max-width: 860px) {
-  .clocks {
-    display: none;
-  }
-}
-
-@media (max-width: 780px) {
-  .name {
-    display: none;
-  }
+@media (min-width: 721px) and (max-width: 810px) {
+  .brand { display: none; }
+  .bar { padding-inline: 10px; }
 }
 
 @media (max-width: 720px) {
   .bar {
     gap: var(--sp-3);
     padding: env(safe-area-inset-top) max(var(--sp-3), env(safe-area-inset-right)) 0 max(var(--sp-3), env(safe-area-inset-left));
+  }
+  .panelToggle { margin: 0; }
+
+  .switcher {
+    position: absolute;
+    top: calc(100% + var(--sp-3));
+    left: max(var(--sp-3), env(safe-area-inset-left));
+    z-index: 20;
+    background: var(--surface-overlay);
+    border-color: var(--line-strong);
   }
   /* На телефоне место в шапке нужнее полю поиска: выгрузка — в боковой панели */
   .exportBtn {
@@ -194,6 +214,7 @@
 }
 
 @media (max-width: 360px) {
+  .switcher { left: 6px; }
   .bar {
     gap: 6px;
     padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));

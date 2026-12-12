@@ -8,6 +8,7 @@ import { orbitTimeBounds } from '../data/orbiters';
 import type { Pass, PassSearch } from '../physics/passes';
 import { findPasses } from '../physics/passes';
 import type { PreparedOrbit } from '../physics/propagate';
+import { drawerSidebar } from '../state/displayPreferences';
 import type { PassTarget } from '../state/store';
 import { passRadiusOf, useAppStore } from '../state/store';
 
@@ -77,9 +78,6 @@ function usePassCalculation(): PassSearchState | null {
     stateOf: (p) => (p.timeMs < t - nowWindow ? 'past' : p.timeMs <= t + nowWindow ? 'now' : 'next'),
   };
 }
-
-/** Боковая панель выдвижная (телефон, планшет): её надо убрать, чтобы увидеть карту. */
-export const drawerSidebar = () => matchMedia('(max-width: 1100px)').matches;
 
 /** Перейти к моменту пролёта (на телефоне — закрыв панель, чтобы видеть карту). */
 export function goToPass(p: Pass) {

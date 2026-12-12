@@ -88,7 +88,7 @@ export function App() {
   );
 
   return (
-    <div className={styles.app} data-presenting={presenting || undefined}>
+    <div className={styles.app} data-collapsed={!sidebarOpen || undefined} data-presenting={presenting || undefined}>
       <a href="#workspace" className={styles.skip} data-chrome="">
         К визуализации
       </a>
