@@ -14,6 +14,12 @@
   min-width: 0;
 }
 
+.bar::before {
+  top: 0;
+  height: min(100%, 88px);
+  opacity: 0.29;
+}
+
 .playback {
   grid-area: play;
   display: flex;
@@ -431,6 +437,19 @@
       'clock clock zoom now'
       'play scrub scrub speed';
     padding: 4px max(12px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+
+  .bar::before {
+    height: 48px;
+    opacity: 0.55;
+  }
+
+  :global([data-winter]) .bar .summary {
+    text-shadow: 0 1px 4px var(--bg-0);
+  }
+
+  :global([data-winter]) .bar .summary span {
+    color: var(--text-0);
   }
 
   .summary {

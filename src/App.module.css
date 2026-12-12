@@ -25,6 +25,32 @@
   mask: url('./ui/winter/snow.webp') center / 100% 100% no-repeat luminance;
 }
 
+/* Сияние остаётся под текстом. Если панель спутника свёрнута,
+   оно переходит к шкале времени и не занимает место на карте. */
+.app[data-winter] [data-aurora='sky'],
+.app[data-winter][data-collapsed] [data-aurora='time'] {
+  position: relative;
+  isolation: isolate;
+}
+
+.app[data-winter] [data-aurora='sky']::before,
+.app[data-winter][data-collapsed] [data-aurora='time']::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url('./ui/winter/aurora.webp') center / 100% 100% no-repeat;
+  mix-blend-mode: screen;
+  mask: linear-gradient(105deg, #000b 30%, #000 50%, #000b 70%) 0 0 / 340% 100%;
+  animation: aurora 4.6s ease-in-out;
+}
+
+/* Одна волна света при открытии, дальше небо неподвижно. */
+@keyframes aurora {
+  from { mask-position: 100% 0; }
+}
+
 @media (min-width: 1101px) {
   .app[data-collapsed] {
     grid-template-columns: 0 minmax(0, 1fr);

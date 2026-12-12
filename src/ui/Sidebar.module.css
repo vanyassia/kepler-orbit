@@ -37,7 +37,7 @@
 :global([data-winter]) .section {
   --hills: 46px;
   padding-block: 6px var(--hills);
-  text-shadow: 0 1px 5px var(--bg-0);
+  text-shadow: 0 1px 3px var(--bg-0), 0 0 6px var(--bg-0);
   background-image:
     linear-gradient(to top, transparent 19%, color-mix(in srgb, var(--bg-1) 78%, transparent) 32%, var(--bg-1) 92%),
     radial-gradient(ellipse 12% 14% at 64% 84%, #ffaf4438, transparent),
@@ -47,8 +47,14 @@
   background-repeat: no-repeat;
 }
 
-:global([data-winter]) .bigUnit {
-  color: var(--text-1);
+:global([data-winter]) .section::before {
+  bottom: calc(0.84 * var(--hills));
+  height: min(2.35 * var(--hills), 100% - 0.84 * var(--hills));
+  opacity: 0.56;
+}
+
+:global([data-winter]) .section :is(.bigLabel, .bigUnit, .satNote) {
+  color: var(--text-0);
 }
 
 @media (max-height: 820px) {

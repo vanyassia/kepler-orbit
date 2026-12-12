@@ -329,7 +329,7 @@ function Telemetry() {
   const s = useMemo(() => (orbit ? propagate(orbit, t) : null), [orbit, t]);
   if (!orbit || !s) return null;
   return (
-    <section className={styles.section}>
+    <section className={styles.section} data-aurora="sky">
       <h2 className="visually-hidden">Текущее положение</h2>
       <div className={styles.bigGrid} data-long={orbit.hApogee >= 99_999.95 || undefined}>
         <Big label="Высота h" value={fmt(s.h, 1)} unit="км" />
