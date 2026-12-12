@@ -23,7 +23,7 @@ import styles from './OrbitCharts.module.css';
 
 /** Поле слева под подписи оси, высота одного графика, отступы сверху и снизу — px. */
 const GUTTER = 70;
-const PLOT_H = 52;
+const PLOT_H = 60;
 const PAD_Y = 6;
 const archiveDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeZone: 'UTC' });
 
@@ -247,7 +247,7 @@ function Chart({
   return (
     <div className={styles.chart}>
       <div className={styles.head}>
-        <span className={`${styles.label} caps`}>
+        <span className={styles.label}>
           <CapsLabel text={def.label} />
         </span>
         <span className={`${styles.value} num`} data-hover={hover ? true : undefined}>
@@ -262,10 +262,18 @@ function Chart({
         role="img"
         aria-label={`${def.label} за виток: от ${tick(lo)} до ${tick(hi)}, сейчас ${def.show(def.value(now))}`}
       >
-        {/* Рамка оси и отметка апсиды. */}
+        {/* Сетка по восьмым долям витка. В архиве делим показанный интервал. */}
+        <g className={styles.grid}>
+          {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => {
+            const x = GUTTER + (width - GUTTER) * i / 8;
+            return <line key={i} x1={x} x2={x} y1={PAD_Y} y2={PAD_Y + PLOT_H} />;
+          })}
+          {[1, 2, 3].map((i) => (
+            <line key={i} x1={GUTTER} x2={width} y1={PAD_Y + PLOT_H * i / 4} y2={PAD_Y + PLOT_H * i / 4} />
+          ))}
+        </g>
         <line x1={GUTTER} x2={width} y1={PAD_Y} y2={PAD_Y} className={styles.grid} />
         <line x1={GUTTER} x2={width} y1={PAD_Y + PLOT_H} y2={PAD_Y + PLOT_H} className={styles.grid} />
-        {mid !== null && <line x1={GUTTER} x2={width} y1={yOf(mid)} y2={yOf(mid)} className={styles.grid} />}
         <line x1={xApsis} x2={xApsis} y1={PAD_Y} y2={PAD_Y + PLOT_H} className={styles.apsis} />
         <text x={GUTTER - 6} y={PAD_Y} className={styles.tick} dominantBaseline="middle">
           {tick(hi)}

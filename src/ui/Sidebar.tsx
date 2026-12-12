@@ -12,6 +12,7 @@ import { RAD } from '../physics/constants';
 import { propagate } from '../physics/propagate';
 import { DRAWER_QUERY } from '../state/displayPreferences';
 import { useAppStore } from '../state/store';
+import { CapsLabel } from './CapsLabel';
 import { SheetHandle } from './SheetHandle';
 import { CustomOrbitDialog } from './CustomOrbitDialog';
 import { FormulaSteps } from './FormulaSteps';
@@ -269,10 +270,10 @@ function Telemetry() {
     <section className={styles.section}>
       <h2 className="visually-hidden">Текущее положение</h2>
       <div className={styles.bigGrid}>
-        <Big label="Высота" value={fmt(s.h, 1)} unit="км" />
-        <Big label="Скорость" value={fmt(s.V, 3)} unit="км/с" />
-        <Big label="Широта" value={fmtLat(s.lat * RAD, 2)} />
-        <Big label="Долгота" value={fmtLon(s.lon * RAD, 2)} />
+        <Big label="Высота h" value={fmt(s.h, 1)} unit="км" />
+        <Big label="Скорость V" value={fmt(s.V, 3)} unit="км/с" />
+        <Big label="Широта φ" value={fmtLat(s.lat * RAD, 2)} />
+        <Big label="Долгота λ" value={fmtLon(s.lon * RAD, 2)} />
       </div>
       {orbit.body.id === 'saturn' && <p className={styles.satNote}>Высота отсчитывается от экваториального радиуса 60 268 км.</p>}
     </section>
@@ -382,7 +383,7 @@ function Big({ label, value, unit: unitProp }: { label: string; value: string; u
   const unit = hemi ? hemi[2] : unitProp;
   return (
     <div className={styles.big}>
-      <div className={styles.bigLabel}>{label}</div>
+      <div className={styles.bigLabel}><CapsLabel text={label} /></div>
       <div className={styles.bigValue}>
         <span className={styles.bigNum} data-long={num.length > 6 || undefined}>{num}</span>
         {unit && <span className={styles.bigUnit}>{'\u00a0' + unit}</span>}

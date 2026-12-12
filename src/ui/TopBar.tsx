@@ -20,6 +20,12 @@ export function TopBar() {
 
   return (
     <header className={styles.bar} data-chrome="">
+      <div className={styles.brand}>
+        <Logo />
+        <span className={styles.name} translate="no">
+          Кеплер
+        </span>
+      </div>
       <button
         type="button"
         className={`${styles.iconBtn} ${styles.panelToggle}`}
@@ -31,12 +37,6 @@ export function TopBar() {
       >
         <PanelLeft size={18} />
       </button>
-      <div className={styles.brand}>
-        <Logo />
-        <span className={styles.name} translate="no">
-          Кеплер
-        </span>
-      </div>
       <BodySwitcher />
       <SatelliteSearch />
       <ViewSwitcher />
@@ -87,7 +87,7 @@ function WallClocks() {
 }
 
 function Logo() {
-  return <img className={styles.logo} src={`${import.meta.env.BASE_URL}logo.webp`} width={32} height={32} alt="" />;
+  return <img className={styles.logo} src={`${import.meta.env.BASE_URL}kepler.svg`} width={44} height={41} alt="" />;
 }
 
 const VIEWS: { id: ViewMode; label: string; icon: typeof Map }[] = [

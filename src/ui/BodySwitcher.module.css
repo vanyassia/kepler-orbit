@@ -2,16 +2,16 @@
    и мягкая тень терминатора справа — как у шара, освещённого слева */
 .disc {
   position: relative;
-  width: 24px;
-  height: 24px;
+  width: 31px;
+  height: 31px;
   flex: none;
   border-radius: 50%;
-  background-size: 260% 100%;
-  background-position: 46% 50%;
+  background-size: 233% 100%;
+  background-position: 51% 50%;
   box-shadow:
-    inset -6px -3px 8px rgb(0 0 0 / 0.65),
+    inset -7px -3px 8px rgb(0 0 0 / 0.78),
     inset 2px 1px 3px rgb(255 255 255 / 0.18);
-  filter: saturate(0.9);
+  filter: saturate(1.05);
   transition: transform 220ms var(--ease);
 }
 
@@ -28,16 +28,18 @@
 }
 
 .disc[data-body='saturn'] {
-  width: 22px;
-  height: 20px;
+  width: 26px;
+  height: 24px;
   margin-inline: 1px;
   background-position: 50% 50%;
 }
 
 .disc[data-body='saturn']::after {
   position: absolute;
-  inset: 5px -5px;
-  border: 1.5px solid #d7b68a;
+  inset: 26% -35%;
+  border: 2px solid #d7b68a;
+  box-shadow: 0 0 0 1px #e7c59280;
+  clip-path: polygon(0 0, 25% 0, 25% 50%, 75% 50%, 75% 0, 100% 0, 100% 100%, 0 100%);
   border-radius: 50%;
   content: '';
   transform: rotate(-24deg);
@@ -50,17 +52,58 @@
 /* Кольцо орбиты — только у выбранного тела */
 .ring {
   position: absolute;
-  inset: -5px -7px;
+  inset: -10% -30%;
   border: 1.5px solid var(--orbit);
   border-radius: 50%;
-  transform: rotate(-24deg) scaleY(0.42);
+  transform: rotate(-29deg) scaleY(0.43);
+  clip-path: polygon(0 0, 23% 0, 23% 50%, 77% 50%, 77% 0, 100% 0, 100% 100%, 0 100%);
   opacity: 0;
   transition: opacity var(--dur) var(--ease);
 }
 
+.planet[aria-checked='true'] .ring,
 .trigger .ring,
 .menuItem[aria-checked='true'] .ring {
   opacity: 0.9;
+}
+
+.planets {
+  display: flex;
+  align-self: stretch;
+  flex: none;
+  gap: clamp(0px, 1vw - 12px, 8px);
+}
+
+.planet {
+  position: relative;
+  display: grid;
+  grid-template-rows: 36px auto;
+  align-content: center;
+  place-items: center;
+  gap: 3px;
+  padding: 0;
+  width: clamp(66px, 5vw, 82px);
+  border: 0;
+  background: none;
+  color: var(--text-1);
+  font: 500 var(--fs-caption)/1.2 var(--font-display);
+  transition: color var(--dur);
+}
+
+.planet:hover, .planet:focus-visible { color: var(--text-0); }
+.planet:hover .disc { transform: translateY(-1px) scale(1.08); }
+.planet[aria-checked='true'] { color: var(--orbit); }
+.planet[aria-checked='true'] .disc {
+  filter: drop-shadow(0 0 7px rgb(85 217 255 / 0.3));
+}
+
+.planet[aria-checked='true']::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  width: 68%;
+  height: 2px;
+  background: var(--orbit);
 }
 
 .compact {
@@ -78,7 +121,7 @@
   border-radius: var(--r-control);
   background: transparent;
   color: var(--text-0);
-  font-family: var(--font-ui);
+  font-family: var(--font-display);
   font-size: var(--fs-body);
   font-weight: 500;
   white-space: nowrap;
@@ -139,13 +182,13 @@
   gap: 12px;
   width: 100%;
   flex: none;
-  height: 44px;
+  height: 52px;
   padding: 0 var(--sp-3) 0 12px;
   border: 0;
   border-radius: var(--r-control);
   background: none;
   color: var(--text-1);
-  font-family: var(--font-ui);
+  font-family: var(--font-display);
   font-size: var(--fs-body);
   font-weight: 500;
   text-align: start;
@@ -175,40 +218,38 @@
   color: var(--orbit);
 }
 
-@media (max-width: 380px) {
+.trigger .disc { width: 24px; height: 24px; }
+.trigger .disc[data-body='saturn'] { width: 20px; height: 18px; }
+
+@media (max-width: 480px) {
+  .compact { position: static; }
+  .menu {
+    top: calc(100% + 4px);
+    left: 10px;
+    right: 10px;
+    max-width: none;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+  .menuItem {
+    position: relative;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 9px;
+    height: 88px;
+    padding: 0 0 10px;
+    font-size: 13px;
+  }
+  .menuName { flex: none; }
+  .check { position: absolute; top: 6px; right: 6px; }
+  .menuItem .disc { width: 42px; height: 42px; }
+  .menuItem .disc[data-body='saturn'] { width: 34px; height: 31px; margin-bottom: 5px; }
   .trigger {
-    gap: 6px;
-    padding: 0 7px 0 8px;
-  }
-
-  .trigger .disc {
-    width: 20px;
-    height: 20px;
-  }
-
-  .trigger .disc[data-body='saturn'] {
-    width: 19px;
-    height: 17px;
-  }
-
-  .trigger .disc[data-body='saturn']::after {
-    inset: 4px -4px;
-  }
-
-  .trigger .ring {
-    inset: -4px -6px;
-  }
-}
-
-@media (max-width: 420px) {
-  .trigger {
-    width: 40px;
+    width: 44px;
     justify-content: center;
-    padding-inline: 0;
+    padding: 0;
+    border: 0;
   }
-
-  .triggerLabel,
-  .chevron {
-    display: none;
-  }
+  .triggerLabel, .chevron { display: none; }
 }

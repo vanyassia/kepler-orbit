@@ -12,28 +12,20 @@
 
 .brand {
   display: flex;
-  align-items: baseline;
-  gap: var(--sp-2);
+  align-items: center;
+  gap: 7px;
   flex: none;
-  margin-right: 4px;
 }
 
 .logo {
-  width: 32px;
-  height: 32px;
-  align-self: center;
-  flex: none;
-  border-radius: 50%;
-  object-fit: cover;
-  /* Белое кольцо значка обрезаем до тёмного контура */
-  clip-path: circle(46%);
+  width: 44px;
+  height: auto;
+  display: block;
 }
 
 .name {
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 1.25rem;
-  letter-spacing: -0.01em;
+  font: 600 1.375rem/1.1 var(--font-display);
+  letter-spacing: -0.02em;
 }
 
 .right {
@@ -68,10 +60,6 @@
   background: var(--bg-2);
 }
 
-.panelToggle {
-  margin-right: -6px;
-}
-
 .exportBtn {
   position: relative;
   display: inline-flex;
@@ -90,7 +78,7 @@
 
 .panelToggle[aria-expanded='true'] {
   color: var(--text-0);
-  background: var(--bg-2);
+  border-color: var(--line);
 }
 
 .clocks {
@@ -109,7 +97,6 @@
   font-size: var(--fs-micro);
 }
 
-
 .switcher {
   flex: none;
   display: flex;
@@ -125,13 +112,12 @@
   justify-content: center;
   gap: 7px;
   height: 30px;
-  padding: 0 14px;
+  padding: 0 11px;
   border: 0;
   border-radius: 7px;
   background: none;
   color: var(--text-1);
-  font-size: 13px;
-  font-weight: 500;
+  font: 500 0.8125rem var(--font-display);
   transition: color var(--dur), background var(--dur);
 }
 
@@ -144,7 +130,7 @@
 
 .tab[aria-selected='true'] svg { color: var(--orbit); }
 
-@media (max-width: 1540px) {
+@media (max-width: 1740px) {
   .exportBtn {
     width: 36px;
     padding: 0;
@@ -160,20 +146,30 @@
   }
 }
 
+@media (max-width: 1480px) {
+  .bar { gap: 12px; }
+}
 
-@media (max-width: 1150px) {
-  .bar, .right { gap: var(--sp-2); }
-  .tab { padding: 0 10px; }
+@media (max-width: 1439px) {
   .clocks { display: none; }
 }
 
-@media (max-width: 960px) {
-  .tab span, .name { display: none; }
-  .tab { width: 40px; }
+@media (min-width: 1280px) and (max-width: 1360px) {
+  .bar, .right { gap: 8px; }
+  .tab { padding: 0 7px; }
 }
 
-@media (min-width: 721px) and (max-width: 810px) {
-  .brand { display: none; }
+@media (max-width: 1279px) {
+  .tab span { display: none; }
+  .tab { width: 40px; padding: 0; }
+}
+
+@media (max-width: 1160px) {
+  .bar, .right { gap: var(--sp-2); }
+}
+
+@media (min-width: 721px) and (max-width: 930px) {
+  .name { display: none; }
   .bar { padding-inline: 10px; }
 }
 
@@ -182,7 +178,8 @@
     gap: var(--sp-3);
     padding: env(safe-area-inset-top) max(var(--sp-3), env(safe-area-inset-right)) 0 max(var(--sp-3), env(safe-area-inset-left));
   }
-  .panelToggle { margin: 0; }
+  .logo { width: 34px; }
+  .name { display: none; }
 
   .switcher {
     position: absolute;
@@ -198,19 +195,11 @@
   }
 }
 
-/* На телефоне логотип уступает место выбору тела и поиску — всё помещается в одну строку */
 @media (max-width: 540px) {
   .bar {
     gap: var(--sp-2);
   }
 
-  .right {
-    gap: var(--sp-2);
-  }
-
-  .brand {
-    display: none;
-  }
 }
 
 @media (max-width: 360px) {
@@ -219,4 +208,8 @@
     gap: 6px;
     padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
   }
+}
+
+@media (max-width: 369px), (min-width: 721px) and (max-width: 819px) {
+  .brand { display: none; }
 }

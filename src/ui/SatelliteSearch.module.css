@@ -1,7 +1,6 @@
 .root {
   position: relative;
-  /* Поиск растёт в свободное место шапки (до 520 px) и не сжимается уже 160 px:
-     в поле видно «МКС, Метеор». Когда места нет, укорачивается плашка источника (TopBar.module.css) */
+  /* Ширина поиска зависит от места между планетами и переключателем видов. */
   flex: 1 1 0;
   max-width: 520px;
   min-width: 160px;
@@ -17,7 +16,7 @@
   padding: 0 var(--sp-3);
   border: 1px solid var(--field-edge);
   border-radius: var(--r-control);
-  background: var(--bg-2);
+  background: var(--bg-0);
   color: var(--text-2);
   transition: border-color var(--dur) var(--ease);
 }

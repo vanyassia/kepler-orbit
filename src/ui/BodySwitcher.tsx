@@ -4,10 +4,39 @@ import { BODIES, BODY_IDS, type BodyId } from '../physics/bodies';
 import { useAppStore } from '../state/store';
 import { BODY_THUMB } from '../views/assets';
 import styles from './BodySwitcher.module.css';
-import { nextRovingIndex } from './roving';
+import { nextRovingIndex, rovingKeyDown, rovingTabIndex } from './roving';
 
-/** В меню показаны уменьшенные копии текстур глобуса. */
+const WIDE = '(min-width: 1130px)';
+
+/** На широком экране все тела видны в один ряд, на узком тот же набор доступен в меню. */
 export function BodySwitcher() {
+  const body = useAppStore((s) => s.body);
+  const selectBody = useAppStore((s) => s.selectBody);
+  const [wide, setWide] = useState(() => matchMedia(WIDE).matches);
+  useEffect(() => {
+    const media = matchMedia(WIDE);
+    const resize = () => setWide(media.matches);
+    media.addEventListener('change', resize);
+    return () => media.removeEventListener('change', resize);
+  }, []);
+
+  if (!wide) return <BodyMenu />;
+  return (
+    <div className={styles.planets} role="radiogroup" aria-label="Центральное тело"
+      onKeyDown={(e) => rovingKeyDown(e, BODY_IDS, body, selectBody)}>
+      {BODY_IDS.map((id) => (
+        <button key={id} type="button" className={styles.planet} role="radio"
+          aria-checked={body === id} tabIndex={rovingTabIndex(body === id)}
+          onClick={() => selectBody(id)}>
+          <BodyDisc id={id} />
+          <span>{BODIES[id].name}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function BodyMenu() {
   const body = useAppStore((s) => s.body);
   const selectBody = useAppStore((s) => s.selectBody);
   const presenting = useAppStore((s) => s.presenting);

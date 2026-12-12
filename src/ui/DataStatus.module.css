@@ -175,7 +175,7 @@
   color: var(--warn);
 }
 
-@media (max-width: 1400px) {
+@media (max-width: 1640px) {
   .root {
     flex: none;
   }

@@ -66,6 +66,8 @@ export function Timeline() {
   const marks = useMemo(() => orbit ? orbitMarks(orbit, start, end, width) : [], [orbit, start, end, width]);
   const position = Math.max(start, Math.min(end, t));
   const left = (ms: number) => `${100 * (ms - start) / span}%`;
+  // Между соседними подписями пять равных делений, начало совпадает с первой засечкой.
+  const division = ticks.length > 1 ? (ticks[1].ms - ticks[0].ms) / 5 : 0;
   const live = !historical && !flight && playing && speed === 1 && Math.abs(t - now) < 3000;
   const offsetH = (t - now) / HOUR;
   const hoveredMs = hover === null ? null : start + hover * span;
@@ -87,7 +89,7 @@ export function Timeline() {
         <button type="button" className={styles.step} aria-label="На минуту назад" title="На минуту назад" onClick={() => stepTime(-60000)}><StepBack size={16} /></button>
         <button type="button" className={styles.play} onClick={() => setPlaying(!playing)}
           aria-label={playing ? 'Пауза' : 'Пуск'} title={playing ? 'Пауза (пробел)' : 'Пуск (пробел)'}>
-          {playing ? <Pause size={17} /> : <Play size={17} />}
+          {playing ? <Pause size={18} /> : <Play size={18} />}
         </button>
         <button type="button" className={styles.step} aria-label="На минуту вперёд" title="На минуту вперёд" onClick={() => stepTime(60000)}><StepForward size={16} /></button>
       </div>
@@ -113,6 +115,10 @@ export function Timeline() {
           onPointerLeave={() => setHover(null)}
           onPointerCancel={() => setHover(null)}>
           <div className={styles.fill} style={{ width: left(position) }} />
+          {division > 0 && (
+            <span className={styles.graduations} aria-hidden="true"
+              style={{ backgroundSize: `${width * division / span}px 100%`, backgroundPositionX: (ticks[0].ms - start) * width / span }} />
+          )}
           {ticks.map(({ ms, text }) => (
             <span key={ms} className={styles.tick} style={{ left: left(ms) }} aria-hidden="true">
               {text}

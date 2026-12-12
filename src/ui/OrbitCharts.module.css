@@ -23,6 +23,7 @@
 .title button[aria-expanded='true'] svg { transform: rotate(180deg); }
 
 .h2 {
+  font-family: var(--font-display);
   margin: 0;
   font-weight: var(--fw-heading);
   font-size: var(--fs-title);
@@ -54,6 +55,12 @@
 
 .label {
   min-width: 0;
+  font: 400 var(--fs-caption)/1.4 var(--font-data);
+  color: var(--text-1);
+}
+
+.label :global(.sym) {
+  color: var(--orbit);
 }
 
 .value {
@@ -70,6 +77,11 @@
 .grid {
   stroke: var(--line);
   stroke-width: 1;
+}
+
+g.grid {
+  opacity: 0.62;
+  shape-rendering: crispEdges;
 }
 
 .apsis {

@@ -429,10 +429,11 @@ test('Панель, избранное и выбор небесного тела
   await toggle.click();
   await expect(heading(page, 'МКС')).toBeHidden();
   await toggle.click();
-  await page.getByRole('button', { name: 'Центральное тело: Земля' }).press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'Центральное тело: Луна' })).toBeVisible();
+  const bodies = page.getByRole('radiogroup', { name: 'Центральное тело' });
+  await expect(bodies.getByRole('radio')).toHaveCount(6);
+  await bodies.getByRole('radio', { name: 'Земля' }).press('ArrowRight');
+  await expect(bodies.getByRole('radio', { name: 'Луна' })).toBeChecked();
+  await expect(heading(page, 'LRO')).toBeVisible();
   await expect(star).toHaveAttribute('aria-pressed', 'false');
 });
 
@@ -458,6 +459,15 @@ test('Шкала меняет масштаб без сдвига времени 
 
 test.describe('Нижняя панель', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test('Выбор планеты в компактном меню', async ({ page }) => {
+    await start(page);
+    await page.getByRole('button', { name: 'Центральное тело: Земля' }).tap();
+    await expect(page.getByRole('menuitemradio')).toHaveCount(6);
+    await page.getByRole('menuitemradio', { name: 'Марс' }).tap();
+    await expect(page.getByRole('button', { name: 'Центральное тело: Марс' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Развернуть параметры' })).toContainText('MRO');
+  });
+
   test('Открывается касанием, сворачивается ручкой и оставляет доступ к скорости', async ({ page }) => {
     await start(page);
     const summary = page.getByRole('button', { name: 'Развернуть параметры' });
