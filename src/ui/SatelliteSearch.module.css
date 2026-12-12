@@ -6,6 +6,9 @@
 }
 
 .field {
+  --snow-left: 1%;
+  --snow-width: min(52%, 180px);
+  --snow-height: 10px;
   container-type: inline-size;
   position: relative;
   display: flex;
@@ -23,6 +26,10 @@
 .field:focus-within {
   border-color: var(--orbit);
   color: var(--orbit);
+}
+
+:global([data-winter]) .field::before {
+  transform: scaleX(-1);
 }
 
 .field input {
@@ -227,6 +234,8 @@
     font-size: 16px;
   }
   .field {
+    --snow-width: 81%;
+    --snow-height: 8px;
     padding-inline: var(--sp-2);
   }
   .field > svg {

@@ -136,6 +136,7 @@ interface AppState {
   view: ViewMode;
   startupView: ViewMode;
   displayZone: DisplayZone;
+  winterTheme: boolean;
   camera: CameraMode;
   quality: Quality;
   layers: Layers;
@@ -170,6 +171,7 @@ interface AppState {
   setView: (v: ViewMode) => void;
   setStartupView: (v: ViewMode) => void;
   setDisplayZone: (zone: DisplayZone) => void;
+  setWinterTheme: (on: boolean) => void;
   resetDisplayPreferences: () => void;
   setCamera: (c: CameraMode) => void;
   setQuality: (q: Quality) => void;
@@ -232,6 +234,7 @@ function timeOnPlay(state: AppState, playing: boolean): number {
 const defaultDisplay = {
   startupView: '2d',
   displayZone: 'MSK',
+  winterTheme: true,
   camera: 'free',
   quality: 'standard',
   layers: {
@@ -247,11 +250,12 @@ const defaultDisplay = {
   },
   revsBack: 1,
   revsForward: 2,
-} satisfies Pick<AppState, 'startupView' | 'displayZone' | 'camera' | 'quality' | 'layers' | 'revsBack' | 'revsForward'>;
+} satisfies Pick<AppState, 'startupView' | 'displayZone' | 'winterTheme' | 'camera' | 'quality' | 'layers' | 'revsBack' | 'revsForward'>;
 
 const preferences = (s: AppState) => ({
   startupView: s.startupView,
   displayZone: s.displayZone,
+  winterTheme: s.winterTheme,
   camera: s.camera === 'board' ? 'free' as const : s.camera,
   quality: s.quality,
   layers: s.layers,
@@ -483,6 +487,7 @@ export const useAppStore = create<AppState>()(
   setView: (v) => set({ view: v }),
   setStartupView: (v) => set({ startupView: v }),
   setDisplayZone: (zone) => set({ displayZone: zone }),
+  setWinterTheme: (winterTheme) => set({ winterTheme }),
   resetDisplayPreferences: () => set(defaultDisplay),
   setCamera: (c) => set({ camera: c }),
   setQuality: (q) => set({ quality: q }),
@@ -555,6 +560,7 @@ export const useAppStore = create<AppState>()(
           ...current,
           startupView: isViewMode(p.startupView) ? p.startupView : current.startupView,
           displayZone: DISPLAY_ZONES.find((zone) => zone === p.displayZone) ?? current.displayZone,
+          winterTheme: typeof p.winterTheme === 'boolean' ? p.winterTheme : current.winterTheme,
           camera: p.camera === 'free' || p.camera === 'follow' || p.camera === 'earth' ? p.camera : current.camera,
           quality: p.quality === 'ultra' ? 'ultra' : current.quality,
           layers,

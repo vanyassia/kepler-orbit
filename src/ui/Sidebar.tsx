@@ -187,10 +187,10 @@ function SatelliteCard() {
         Эпоха элементов <time dateTime={new Date(el.epochMs).toISOString()}>{fmtDateTime(el.epochMs)} UTC</time>
       </div>
       <div className={styles.cardActions}>
-        <button type="button" className={styles.exportBtn} onClick={() => setExportOpen(true)}>
+        <button type="button" className={styles.exportBtn} data-snow="" onClick={() => setExportOpen(true)}>
           <Download size={14} aria-hidden="true" /> Выгрузка данных
         </button>
-        <button type="button" className={styles.exportBtn} onClick={startPresentation} title="Только карта или глобус на весь экран. Выход — Esc или кнопка в углу">
+        <button type="button" className={styles.exportBtn} data-snow="" onClick={startPresentation} title="Только карта или глобус на весь экран. Выход — Esc или кнопка в углу">
           <Presentation size={14} aria-hidden="true" /> Показ
         </button>
       </div>
@@ -306,7 +306,7 @@ function QuickPicks() {
             {showAll ? 'Свернуть список' : `Все спутники: ${POPULAR_SATELLITES.length}`}
           </button>
         )}
-        <button type="button" className={`${styles.chip} ${styles.addChip}`} onClick={() => setDialogOpen(true)}>
+        <button type="button" className={`${styles.chip} ${styles.addChip}`} data-snow="" onClick={() => setDialogOpen(true)}>
           <Plus size={13} aria-hidden="true" /> Создать свой спутник
         </button>
       </div>

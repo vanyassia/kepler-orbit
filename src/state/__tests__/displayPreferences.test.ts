@@ -44,11 +44,23 @@ describe('Настройки отображения', () => {
     expect(useAppStore.getState()).toMatchObject({ startupView: 'split', displayZone: 'local', view: '2d' });
   });
 
-  it.each([{}, { startupView: 'unknown', displayZone: 'GMT' }])('читает прежние и ошибочные настройки', async (display) => {
+  it('запоминает отключение новогоднего оформления и возвращает его при сбросе', async () => {
+    useAppStore.getState().setWinterTheme(false);
+    const saved = storage.get(KEY)!;
+    useAppStore.setState(useAppStore.getInitialState(), true);
+    storage.set(KEY, saved);
+
+    await useAppStore.persist.rehydrate();
+    expect(useAppStore.getState().winterTheme).toBe(false);
+    useAppStore.getState().resetDisplayPreferences();
+    expect(useAppStore.getState().winterTheme).toBe(true);
+  });
+
+  it.each([{}, { startupView: 'unknown', displayZone: 'GMT', winterTheme: 'false' }])('читает прежние и ошибочные настройки', async (display) => {
     storage.set(KEY, JSON.stringify({ version: 3, state: { ...display, layers: { cities: false }, revsForward: 5 } }));
 
     await useAppStore.persist.rehydrate();
-    expect(useAppStore.getState()).toMatchObject({ startupView: '2d', displayZone: 'MSK', layers: { cities: false }, revsForward: 5 });
+    expect(useAppStore.getState()).toMatchObject({ startupView: '2d', displayZone: 'MSK', winterTheme: true, layers: { cities: false }, revsForward: 5 });
   });
 
   it('сбрасывает отображение и сохраняет свой спутник, его орбиту и поиск пролётов', () => {

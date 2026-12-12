@@ -42,6 +42,9 @@
 }
 
 .switcher {
+  --snow-height: 12px;
+  --snow-width: 84%;
+  --snow-left: 7%;
   position: absolute;
   top: var(--sp-3);
   left: 50%;
@@ -231,6 +234,10 @@
 }
 
 @container (max-width: 640px) {
+  .switcher {
+    --snow-height: 10px;
+  }
+
   .tab span {
     display: none;
   }

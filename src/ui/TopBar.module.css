@@ -35,6 +35,63 @@
   letter-spacing: -0.01em;
 }
 
+:global([data-winter]) .logo {
+  width: 40px;
+  height: 48px;
+  margin: -4px -4px 0;
+  object-fit: contain;
+  border-radius: 0;
+  clip-path: none;
+}
+
+:global([data-winter]) .bar {
+  background-image: url('./winter/fir.webp');
+  background-position: right -8px top -24px;
+  background-size: 136px auto;
+  background-repeat: no-repeat;
+  background-blend-mode: screen;
+}
+
+:global([data-winter]) .right {
+  text-shadow: 0 1px 4px var(--bg-0), 0 0 3px var(--bg-0);
+}
+
+:global([data-winter]) .iconBtn {
+  color: var(--text-0);
+}
+
+:global([data-winter]) .right .iconBtn:not(:hover) {
+  background: color-mix(in srgb, var(--bg-1) 70%, transparent);
+}
+
+@media (min-width: 1440px) {
+  :global([data-winter]) .bar {
+    background-size: 256px auto;
+    background-position: right top -74px;
+  }
+
+  :global([data-winter]) .clocks {
+    background-color: var(--surface-scrim);
+    box-shadow: 0 0 8px 4px var(--surface-scrim);
+    border-radius: var(--r-control);
+  }
+}
+
+@media (max-width: 1129px) {
+  :global([data-winter]) .bar {
+    background-image: url('./winter/lights.webp'), url('./winter/fir.webp');
+    background-size: 216px 32px, 136px auto;
+    background-position: left top -8px, right -8px top -24px;
+  }
+}
+
+@media (max-width: 720px) {
+  :global([data-winter]) .bar {
+    background-size: 143px 24px, 96px auto;
+    background-position: left top -4px, right -18px top -16px;
+  }
+}
+
 .right {
   margin-left: auto;
   display: flex;

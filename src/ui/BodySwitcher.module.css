@@ -68,10 +68,27 @@
 }
 
 .planets {
+  position: relative;
   display: flex;
   align-self: stretch;
   flex: none;
   gap: clamp(0px, 1vw - 12px, 8px);
+}
+
+/* Три дуги гирлянды проходят за шестью дисками. */
+:global([data-winter]) .planets::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 43px;
+  background: url('./winter/lights.webp') center -9px / 100% 54px no-repeat;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  animation: lightUp 1.4s var(--ease);
+}
+
+@keyframes lightUp {
+  from { opacity: 0.15; }
 }
 
 .planet {

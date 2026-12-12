@@ -485,6 +485,27 @@ test('Быстрый выбор, раскрытые параметры и мас
   await expect(epoch).toBeVisible();
 });
 
+test('Новогоднее оформление можно отключить и вернуть без смены спутника', async ({ page }) => {
+  await page.goto('/?sat=20580&view=2d');
+  await expect(heading(page, 'Хаббл')).toBeVisible();
+  const views = page.getByRole('tablist', { name: 'Вид', exact: true });
+  const snow = () => views.evaluate((el) => getComputedStyle(el, '::before').maskImage);
+  const settings = page.getByRole('button', { name: 'Настройки' });
+  const toggle = page.getByRole('switch', { name: 'Новогоднее оформление' });
+  await expect.poll(snow).toContain('url(');
+  await settings.click();
+  await expect(toggle).toBeChecked();
+  await toggle.press('Space');
+  await expect.poll(snow).toBe('none');
+  await page.reload();
+  await settings.click();
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await page.keyboard.press('Escape');
+  await expect.poll(snow).toContain('url(');
+  await expect(heading(page, 'Хаббл')).toBeVisible();
+});
+
 test('В поиске видны примеры и работает поиск HST даже без сети', async ({ page }) => {
   await start(page);
   const search = searchBox(page);

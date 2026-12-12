@@ -59,6 +59,7 @@ export function Workspace() {
     <div className={styles.workspace} data-view={shownView}>
       <div
         className={styles.switcher}
+        data-snow=""
         data-chrome=""
         role="tablist"
         aria-label="Вид"

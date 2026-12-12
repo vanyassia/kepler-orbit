@@ -88,6 +88,50 @@ dialog.dialog {
   line-height: var(--lh-body);
 }
 
+.winter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: 44px;
+  font-weight: var(--fw-heading);
+  cursor: pointer;
+}
+
+.winter input {
+  appearance: none;
+  flex: none;
+  width: 42px;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--field-edge);
+  border-radius: var(--r-chip);
+  background: var(--bg-0);
+  color: var(--text-1);
+  cursor: pointer;
+}
+
+.winter input::before {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: currentColor;
+  transition: transform var(--dur) var(--ease);
+}
+
+.winter input:checked {
+  border-color: var(--sat);
+  background: var(--sat-dim);
+  color: var(--sun);
+}
+
+.winter input:checked::before {
+  transform: translateX(18px);
+  box-shadow: 0 0 10px var(--sat-dim);
+}
+
 .footer {
   padding-top: var(--sp-4);
   border-top: 1px solid var(--line);

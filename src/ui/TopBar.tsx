@@ -7,6 +7,7 @@ import { ExportDialog } from './ExportDialog';
 import { startPresentation } from './Presentation';
 import { SatelliteSearch } from './SatelliteSearch';
 import { SettingsButton } from './SettingsButton';
+import winterLogo from './winter/logo.webp';
 import styles from './TopBar.module.css';
 import { fmtTime } from './format';
 
@@ -86,5 +87,7 @@ function WallClocks() {
 }
 
 function Logo() {
-  return <img className={styles.logo} src={`${import.meta.env.BASE_URL}logo.webp`} width={32} height={32} alt="" />;
+  const winter = useAppStore((s) => s.winterTheme);
+  const src = winter ? winterLogo : `${import.meta.env.BASE_URL}logo.webp`;
+  return <img className={styles.logo} src={src} width={32} height={32} alt="" />;
 }

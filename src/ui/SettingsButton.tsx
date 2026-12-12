@@ -14,7 +14,8 @@ export function SettingsButton({ className }: { className: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const startupView = useAppStore((s) => s.startupView);
   const zone = useAppStore((s) => s.displayZone);
-  const { setStartupView, setDisplayZone, resetDisplayPreferences } = useAppStore.getState();
+  const winterTheme = useAppStore((s) => s.winterTheme);
+  const { setStartupView, setDisplayZone, setWinterTheme, resetDisplayPreferences } = useAppStore.getState();
   const [restored, setRestored] = useState(false);
 
   return (
@@ -88,6 +89,19 @@ export function SettingsButton({ className }: { className: string }) {
             </div>
             <p id={`${id}-zone-help`} className={styles.hint}>Для шкалы времени и пролётов. Местное время берётся с устройства.</p>
           </fieldset>
+
+          <label className={styles.winter}>
+            Новогоднее оформление
+            <input
+              type="checkbox"
+              role="switch"
+              checked={winterTheme}
+              onChange={(e) => {
+                setWinterTheme(e.currentTarget.checked);
+                setRestored(false);
+              }}
+            />
+          </label>
 
           <div className={styles.footer}>
             <button

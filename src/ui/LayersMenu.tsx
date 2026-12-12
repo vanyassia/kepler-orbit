@@ -52,6 +52,7 @@ export function LayersMenu({ keys, children }: { keys: (keyof Layers)[]; childre
         ref={buttonRef}
         type="button"
         className={styles.button}
+        data-snow=""
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}

@@ -11,6 +11,20 @@
   transition: background-color 400ms var(--ease);
 }
 
+/* Яркость фотографии задаёт прозрачность снега, в том числе над светлой картой.
+   Сугробы привязаны к верхней кромке кнопок и не перехватывают нажатия. */
+.app[data-winter] [data-snow]::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  bottom: calc(100% - 1px);
+  left: var(--snow-left, 4%);
+  width: var(--snow-width, 93%);
+  height: var(--snow-height, 8px);
+  background: linear-gradient(#fff 25%, #f5fbff 62%, #bed3ed);
+  mask: url('./ui/winter/snow.webp') center / 100% 100% no-repeat luminance;
+}
+
 @media (min-width: 1101px) {
   .app[data-collapsed] {
     grid-template-columns: 0 minmax(0, 1fr);

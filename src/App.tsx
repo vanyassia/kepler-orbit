@@ -29,6 +29,7 @@ export function App() {
   const sidebarOpen = useAppStore((s) => s.sidebarOpen);
   const setSidebarOpen = useAppStore((s) => s.setSidebarOpen);
   const presenting = useAppStore((s) => s.presenting);
+  const winterTheme = useAppStore((s) => s.winterTheme);
 
   // При запуске ссылка имеет приоритет над настройкой начального вида.
   useEffect(() => {
@@ -88,7 +89,12 @@ export function App() {
   );
 
   return (
-    <div className={styles.app} data-collapsed={!sidebarOpen || undefined} data-presenting={presenting || undefined}>
+    <div
+      className={styles.app}
+      data-collapsed={!sidebarOpen || undefined}
+      data-presenting={presenting || undefined}
+      data-winter={winterTheme || undefined}
+    >
       <a href="#workspace" className={styles.skip} data-chrome="">
         К визуализации
       </a>
