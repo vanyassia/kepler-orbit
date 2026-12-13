@@ -90,18 +90,24 @@ export function SettingsButton({ className }: { className: string }) {
             <p id={`${id}-zone-help`} className={styles.hint}>Для шкалы времени и пролётов. Местное время берётся с устройства.</p>
           </fieldset>
 
-          <label className={styles.winter}>
-            Новогоднее оформление
-            <input
-              type="checkbox"
-              role="switch"
-              checked={winterTheme}
-              onChange={(e) => {
-                setWinterTheme(e.currentTarget.checked);
-                setRestored(false);
-              }}
-            />
-          </label>
+          <div>
+            <label className={styles.winter}>
+              Новогоднее оформление
+              <input
+                type="checkbox"
+                role="switch"
+                aria-describedby={`${id}-winter-help`}
+                checked={winterTheme}
+                onChange={(e) => {
+                  setWinterTheme(e.currentTarget.checked);
+                  setRestored(false);
+                }}
+              />
+            </label>
+            <p id={`${id}-winter-help`} className={styles.hint}>
+              На карте и глобусе — зимняя Земля по снимкам NASA за январь 2004 года.
+            </p>
+          </div>
 
           <div className={styles.footer}>
             <button

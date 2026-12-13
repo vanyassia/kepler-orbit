@@ -3,7 +3,7 @@
  * Скачивание и подготовка текстур планет.
  *
  * Исходники:
- *  - NASA Visible Earth, Blue Marble Next Generation (июль 2004, рельеф + батиметрия),
+ *  - NASA Visible Earth, Blue Marble Next Generation (январь и июль 2004, рельеф + батиметрия),
  *    21600×10800, общественное достояние.
  *  - NASA Earth Observatory, Black Marble 2016 (ночные огни), 13500×6750, общественное достояние.
  *  - NASA Visible Earth, облачный покров, 8192×4096, общественное достояние.
@@ -14,6 +14,7 @@
  * Качество WebP подобрано так, чтобы SSIM к JPEG был не ниже 0,99. Mars 8K и Земля 16K остаются в JPEG:
  * зернистый снимок Марса в WebP того же качества почти не легчает, а 16384 пикселя WebP не вмещает.
  * Запуск: npm run fetch:textures
+ * Только зимняя Земля: npm run fetch:textures -- --winter
  * Только Меркурий: npm run fetch:textures -- --mercury. Для сборки мозаики нужен ffmpeg.
  * Переменная SRC_DIR позволяет указать папку с уже скачанными исходниками.
  */
@@ -27,11 +28,15 @@ const SRC = resolve(process.env.SRC_DIR ?? join(ROOT, '.cache', 'textures-src'))
 const OUT = join(ROOT, 'public', 'textures');
 const SSS_REFERER = 'https://www.solarsystemscope.com/textures/';
 const MERCURY_MOSAIC = 'mercury_mdis_seamless_4k.png';
-const mercuryOnly = process.argv.includes('--mercury');
+const WINTER_EARTH = 'winter_21600.jpg';
+const only = process.argv.includes('--mercury') ? MERCURY_MOSAIC
+  : process.argv.includes('--winter') ? WINTER_EARTH : null;
 
 const sources = {
   'day_21600.jpg':
     'https://eoimages.gsfc.nasa.gov/images/imagerecords/73000/73751/world.topo.bathy.200407.3x21600x10800.jpg',
+  [WINTER_EARTH]:
+    'https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/january/world.topo.bathy.200401.3x21600x10800.jpg',
   'night_13500.jpg':
     'https://eoimages.gsfc.nasa.gov/images/imagerecords/144000/144898/BlackMarble_2016_3km.jpg',
   'clouds_8192.tif':
@@ -50,6 +55,8 @@ const sources = {
 const WEBP = {
   'earth_day_8k.jpg': 93,
   'earth_day_2k.jpg': 90,
+  'earth_day_winter_8k.jpg': 93,
+  'earth_day_winter_2k.jpg': 90,
   'earth_night_8k.jpg': 84,
   'earth_night_2k.jpg': 82,
   'earth_clouds_4k.jpg': 84,
@@ -72,6 +79,7 @@ const WEBP = {
 /** Значки тел в переключателе. */
 const THUMBS = {
   'earth_day_2k.jpg': 'thumb_earth.webp',
+  'earth_day_winter_2k.jpg': 'thumb_earth_winter.webp',
   'moon_2k.jpg': 'thumb_moon.webp',
   'mars_2k.jpg': 'thumb_mars.webp',
   'venus_2k.jpg': 'thumb_venus.webp',
@@ -90,6 +98,9 @@ const outputs = [
   ['day_21600.jpg', 'earth_day_16k.jpg', 16384, 82],
   ['day_21600.jpg', 'earth_day_8k.jpg', 8192, 86],
   ['day_21600.jpg', 'earth_day_2k.jpg', 2048, 82],
+  [WINTER_EARTH, 'earth_day_winter_16k.jpg', 16384, 82],
+  [WINTER_EARTH, 'earth_day_winter_8k.jpg', 8192, 86],
+  [WINTER_EARTH, 'earth_day_winter_2k.jpg', 2048, 82],
   ['night_13500.jpg', 'earth_night_8k.jpg', 8192, 86],
   ['night_13500.jpg', 'earth_night_2k.jpg', 2048, 82],
   ['clouds_8192.tif', 'earth_clouds_4k.jpg', 4096, 85],
@@ -143,7 +154,8 @@ async function fetchMercuryMosaic(dst) {
 mkdirSync(SRC, { recursive: true });
 mkdirSync(OUT, { recursive: true });
 
-for (const [file, url] of mercuryOnly ? [] : Object.entries(sources)) {
+for (const [file, url] of Object.entries(sources)) {
+  if (only && file !== only) continue;
   const dst = join(SRC, file);
   if (existsSync(dst) && statSync(dst).size > 100_000) continue;
   console.log(`↓ ${file}`);
@@ -152,9 +164,9 @@ for (const [file, url] of mercuryOnly ? [] : Object.entries(sources)) {
   execFileSync('curl', args, { stdio: 'inherit' });
 }
 
-await fetchMercuryMosaic(join(SRC, MERCURY_MOSAIC));
+if (!only || only === MERCURY_MOSAIC) await fetchMercuryMosaic(join(SRC, MERCURY_MOSAIC));
 for (const [src, out, width, quality] of outputs) {
-  if (mercuryOnly && src !== MERCURY_MOSAIC) continue;
+  if (only && src !== only) continue;
   const dst = join(OUT, out);
   console.log(`⚙ ${out} (${width}×${width / 2})`);
   execFileSync(

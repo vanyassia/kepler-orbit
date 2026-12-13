@@ -30,7 +30,9 @@
 
 Полное описание с выводом формул и контрольными примерами — в [docs/formulas.md](docs/formulas.md).
 
-Снимки поверхностей: NASA и [Solar System Scope](https://www.solarsystemscope.com/textures/) (CC BY 4.0).
+Для карты и глобуса Земли используются мозаики [NASA Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/)
+за июль 2004 года и, в новогоднем оформлении, за январь 2004 года. Снежный покров на снимке не зависит от времени симуляции.
+Часть текстур предоставлена [Solar System Scope](https://www.solarsystemscope.com/textures/) по лицензии CC BY 4.0.
 
 ## Проверка и публикация
 

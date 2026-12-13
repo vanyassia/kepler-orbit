@@ -7,7 +7,7 @@ import type { WebGLRenderer } from 'three';
 import { LinearMipmapLinearFilter, NoColorSpace, RedFormat, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 import type { Quality } from '../../state/store';
 import type { BodyId } from '../../physics/bodies';
-import { LIGHT_DEVICE, loadImage, NIGHT_LIGHTS, SURFACE, TEXTURES, VENUS_CLOUDS } from '../assets';
+import { LIGHT_DEVICE, loadImage, NIGHT_LIGHTS, surfaceTextures, TEXTURES, VENUS_CLOUDS } from '../assets';
 import type { TextureKind } from './streamTexture';
 import { releaseTexture, streamTexture } from './streamTexture';
 
@@ -44,10 +44,11 @@ const NONE: string[] = [];
  * Старая версия освобождает видеопамять; пустой список — текстура не нужна (другое тело).
  * epoch растёт после потери WebGL-контекста: снимки в видеокарте пропали, грузим заново.
  */
-function useTex(renderer: WebGLRenderer, urls: string[], kind: TextureKind, anisotropy: number, epoch: number): Texture | null {
+function useTex(renderer: WebGLRenderer, urls: string[], kind: TextureKind, anisotropy: number, epoch: number, body?: BodyId): Texture | null {
   const [loaded, setLoaded] = useState<{ base: string; texture: Texture } | null>(null);
   const key = urls.join('|');
-  const base = urls[0];
+  // Пока грузится другой сезон той же планеты, сохраняем поверхность и её вспомогательные слои.
+  const base = urls[0] && (body ?? urls[0]);
   useEffect(() => {
     let alive = true;
     const isAlive = () => alive;
@@ -72,7 +73,7 @@ function useTex(renderer: WebGLRenderer, urls: string[], kind: TextureKind, anis
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, kind, anisotropy, epoch]);
+  }, [key, base, kind, anisotropy, epoch]);
   // После смены текстуры материал уже переключён на новую — старую можно освободить
   useEffect(() => () => {
     if (loaded) releaseTexture(renderer, loaded.texture);
@@ -87,22 +88,19 @@ export function globeTexturePlan(
   ultraOk: boolean,
   lightDevice: boolean,
   venusCloudsOn: boolean,
+  winterTheme = false,
 ): { day: string[]; venusClouds: string[] } {
-  if (body === 'venus') {
-    return venusCloudsOn
-      ? { day: NONE, venusClouds: [...VENUS_CLOUDS] }
-      : { day: [...SURFACE.venus], venusClouds: NONE };
+  if (body === 'venus' && venusCloudsOn) {
+    return { day: NONE, venusClouds: [...VENUS_CLOUDS] };
   }
-  if (body === 'earth') {
-    const day = quality === 'ultra' && ultraOk && !lightDevice
-      ? [TEXTURES.day2k, TEXTURES.day8k, TEXTURES.day16k]
-      : [...SURFACE.earth];
-    return { day, venusClouds: NONE };
+  const day = [...surfaceTextures(body, winterTheme, lightDevice)];
+  if (body === 'earth' && quality === 'ultra' && ultraOk && !lightDevice) {
+    day.push(winterTheme ? TEXTURES.winter16k : TEXTURES.day16k);
   }
-  return { day: [...SURFACE[body]], venusClouds: NONE };
+  return { day, venusClouds: NONE };
 }
 
-export function useEarthTextures(quality: Quality, gl: WebGLRenderer, body: BodyId = 'earth', venusCloudsOn = false): EarthTextures {
+export function useEarthTextures(quality: Quality, gl: WebGLRenderer, body: BodyId, venusCloudsOn: boolean, winterTheme: boolean): EarthTextures {
   const anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
   const ultraOk = gl.capabilities.maxTextureSize >= 16384;
   const [epoch, setEpoch] = useState(0);
@@ -113,10 +111,10 @@ export function useEarthTextures(quality: Quality, gl: WebGLRenderer, body: Body
     return () => canvas.removeEventListener('webglcontextrestored', restored);
   }, [gl]);
   const plan = useMemo(
-    () => globeTexturePlan(body, quality, ultraOk, LIGHT_DEVICE, venusCloudsOn),
-    [body, quality, ultraOk, venusCloudsOn],
+    () => globeTexturePlan(body, quality, ultraOk, LIGHT_DEVICE, venusCloudsOn, winterTheme),
+    [body, quality, ultraOk, venusCloudsOn, winterTheme],
   );
-  const day = useTex(gl, plan.day, 'color', anisotropy, epoch);
+  const day = useTex(gl, plan.day, 'color', anisotropy, epoch, body);
   const venusClouds = useTex(gl, plan.venusClouds, 'color', anisotropy, epoch);
   // Остальное — когда глобус уже виден, чтобы первый снимок не делил канал с тяжёлыми файлами.
   // Огни, облака, рельеф и маска океанов есть только у Земли — для других тел не скачиваются

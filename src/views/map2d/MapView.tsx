@@ -18,7 +18,7 @@ import { PassPointDialog } from '../../ui/PassPointDialog';
 import { PassChip } from '../../ui/PassFinder';
 import { fmt, fmtLat, fmtLon } from '../../ui/format';
 import { labelTitle } from '../../ui/satelliteTitle';
-import { ensureFullImage, LIGHT_DEVICE, NIGHT_LIGHTS, SURFACE, surfaceCredit, useProgressiveImage, VENUS_CLOUDS } from '../assets';
+import { ensureFullImage, LIGHT_DEVICE, NIGHT_LIGHTS, surfaceCredit, surfaceTextures, useProgressiveImage, VENUS_CLOUDS } from '../assets';
 import { registerSnapshot } from '../snapshot';
 import { frameDue, MIN_SHIFT_PX, peakAngularRateDeg, simMsPerShift } from '../frameRate';
 import { pickLevel } from '../imageChunks';
@@ -96,7 +96,8 @@ export default function MapView() {
   const venusClouds = useAppStore((s) => s.layers.venusClouds && s.layers.imagery);
   const imagery = useAppStore((s) => s.layers.imagery);
   const showNight = useAppStore((s) => s.layers.night);
-  const surface = useProgressiveImage(imagery && !venusClouds ? SURFACE[body] : []);
+  const winterTheme = useAppStore((s) => s.winterTheme);
+  const surface = useProgressiveImage(imagery && !venusClouds ? surfaceTextures(body, winterTheme) : [], body);
   const clouds = useProgressiveImage(body === 'venus' && venusClouds ? VENUS_CLOUDS : []);
   const movingClouds = body === 'venus' && venusClouds && clouds !== null;
   const day = movingClouds ? clouds : surface;

@@ -12,6 +12,10 @@ export const TEXTURES = {
   day2k: `${base}textures/earth_day_2k.webp`,
   day8k: `${base}textures/earth_day_8k.webp`,
   day16k: `${base}textures/earth_day_16k.jpg`, // WebP не вмещает 16384 пикселя по ширине
+  winter2k: `${base}textures/earth_day_winter_2k.webp`,
+  winter8k: `${base}textures/earth_day_winter_8k.webp`,
+  winter16k: `${base}textures/earth_day_winter_16k.jpg`,
+  winterThumb: `${base}textures/thumb_earth_winter.webp`,
   night2k: `${base}textures/earth_night_2k.webp`,
   night8k: `${base}textures/earth_night_8k.webp`,
   clouds: `${base}textures/earth_clouds_4k.webp`,
@@ -52,17 +56,22 @@ export const LIGHT_DEVICE =
   (window.matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 1
     || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4);
 
-/** Снимок поверхности тела: сначала лёгкий, затем подробный (в лёгком режиме — только лёгкий). */
-export const SURFACE: Record<BodyId, readonly string[]> = LIGHT_DEVICE
-  ? { earth: [TEXTURES.day2k], moon: [TEXTURES.moon2k], mars: [TEXTURES.mars2k], venus: [TEXTURES.venus2k], saturn: [TEXTURES.saturn2k], mercury: [TEXTURES.mercury2k] }
-  : {
-      earth: [TEXTURES.day2k, TEXTURES.day8k],
-      moon: [TEXTURES.moon2k, TEXTURES.moon6k],
-      mars: [TEXTURES.mars2k, TEXTURES.mars8k],
-      venus: [TEXTURES.venus2k, TEXTURES.venus8k],
-      saturn: [TEXTURES.saturn2k, TEXTURES.saturn4k],
-      mercury: [TEXTURES.mercury2k, TEXTURES.mercury4k],
-    };
+/** Снимок поверхности тела: сначала лёгкий, затем подробный. */
+export const SURFACE: Record<BodyId, readonly string[]> = {
+  earth: [TEXTURES.day2k, TEXTURES.day8k],
+  moon: [TEXTURES.moon2k, TEXTURES.moon6k],
+  mars: [TEXTURES.mars2k, TEXTURES.mars8k],
+  venus: [TEXTURES.venus2k, TEXTURES.venus8k],
+  saturn: [TEXTURES.saturn2k, TEXTURES.saturn4k],
+  mercury: [TEXTURES.mercury2k, TEXTURES.mercury4k],
+};
+const WINTER_EARTH = [TEXTURES.winter2k, TEXTURES.winter8k];
+
+/** У карты и глобуса одна и та же мозаика Blue Marble: январь или июль 2004 года. */
+export function surfaceTextures(body: BodyId, winterTheme: boolean, lightDevice = LIGHT_DEVICE): readonly string[] {
+  const urls = body === 'earth' && winterTheme ? WINTER_EARTH : SURFACE[body];
+  return lightDevice ? [urls[0]] : urls;
+}
 
 /** Ночные огни Земли. */
 export const NIGHT_LIGHTS: readonly string[] = LIGHT_DEVICE ? [TEXTURES.night2k] : [TEXTURES.night2k, TEXTURES.night8k];
@@ -198,30 +207,31 @@ export function ensureFullImage(img: MapImage, px: number, onReady: () => void) 
 }
 
 /** Загружает лёгкий снимок, оставляя подробный для приближения. */
-export function useProgressiveImage(urls: readonly string[]): MapImage | null {
+export function useProgressiveImage(urls: readonly string[], body?: BodyId): MapImage | null {
   const [url, fullUrl] = urls;
-  const [image, setImage] = useState<{ url: string; img: MapImage } | null>(null);
+  // При смене сезона держим старую поверхность до готовности новой, при смене тела — нет.
+  const key = url && (body ?? url);
+  const [image, setImage] = useState<{ key: string; img: MapImage } | null>(null);
   useEffect(() => {
+    setImage((previous) => previous?.key === key ? previous : null);
     if (!url) return;
     let alive = true;
-    let image: MapImage | undefined;
     void loadMapPreview(url, fullUrl, () => alive).then(
       (loaded) => {
         if (!loaded) return;
-        image = loaded;
-        if (alive) setImage({ url, img: loaded });
+        if (alive) setImage({ key, img: loaded });
         else closeMapImage(loaded);
       },
       (e) => {
         if (alive) console.warn('Снимок карты недоступен:', url, e);
       },
     );
-    return () => {
-      alive = false;
-      if (image) closeMapImage(image);
-    };
-  }, [url, fullUrl]);
-  return image && image.url === url && !image.img.closed ? image.img : null;
+    return () => { alive = false; };
+  }, [url, fullUrl, key]);
+  useEffect(() => () => {
+    if (image) closeMapImage(image.img);
+  }, [image]);
+  return image && image.key === key && !image.img.closed ? image.img : null;
 }
 
 function closeMapImage(img: MapImage) {

@@ -25,6 +25,43 @@
   mask: url('./ui/winter/snow.webp') center / 100% 100% no-repeat luminance;
 }
 
+/* Ледяные веточки внутри стекла. При наведении проявляются дальние
+   кристаллы, а сам рисунок остаётся неподвижным относительно рамки. */
+.app[data-winter] [data-frost] {
+  position: relative;
+}
+
+.app[data-winter] :is([data-snow], [data-frost])::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at left bottom, #f6fdff 10%, #cef0ff 35%, transparent 98%)
+    left bottom / 60px 100% no-repeat;
+  mask: url('./ui/winter/frost.webp') left bottom / auto 100% no-repeat luminance;
+  opacity: .53;
+  transition: background-size 750ms var(--ease), opacity 450ms ease;
+}
+
+.app[data-winter] :is([data-snow][role='tablist'], [data-frost='round'], [data-frost='chip'])::after {
+  mask-image: url('./ui/winter/rime.webp');
+}
+
+.app[data-winter] [data-frost='chip']::after {
+  background-size: 41px 85%;
+  opacity: .32;
+}
+
+.app[data-winter] [data-frost='chip']:nth-child(3n + 2)::after {
+  transform: scaleX(-1);
+}
+
+.app[data-winter] :is([data-snow], [data-frost]):is(:hover, :focus-within, :active)::after {
+  background-size: 112px 155%;
+  opacity: .78;
+}
+
 /* Сияние остаётся под текстом. Если панель спутника свёрнута,
    оно переходит к шкале времени и не занимает место на карте. */
 .app[data-winter] [data-aurora='sky'],

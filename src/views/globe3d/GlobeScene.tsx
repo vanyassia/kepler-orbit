@@ -234,7 +234,8 @@ export function GlobeScene({ overlay, onReady }: { overlay: React.RefObject<HTML
   const revsForward = useAppStore((s) => s.revsForward);
   const bodyId = useAppStore((s) => s.body);
   const venusCloudsWanted = bodyId === 'venus' && layers.venusClouds && layers.imagery;
-  const tex = useEarthTextures(quality, gl, bodyId, venusCloudsWanted);
+  const winterTheme = useAppStore((s) => s.winterTheme);
+  const tex = useEarthTextures(quality, gl, bodyId, venusCloudsWanted, winterTheme);
   const polarRatio = bodyId === 'saturn' ? SATURN_POLAR_RATIO : 1;
   const saturnGeometry = useMemo(() => bodyId === 'saturn' ? saturnGlobeGeometry() : null, [bodyId]);
   useEffect(() => () => saturnGeometry?.dispose(), [saturnGeometry]);

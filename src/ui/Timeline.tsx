@@ -107,7 +107,7 @@ export function Timeline() {
       )}
       <div className={styles.playback}>
         <button type="button" className={styles.step} aria-label="На минуту назад" title="На минуту назад" onClick={() => stepTime(-60000)}><StepBack size={16} /></button>
-        <button type="button" className={styles.play} onClick={() => setPlaying(!playing)}
+        <button type="button" className={styles.play} data-frost="round" onClick={() => setPlaying(!playing)}
           aria-label={playing ? 'Пауза' : 'Пуск'} title={playing ? 'Пауза (пробел)' : 'Пуск (пробел)'}>
           {playing ? <Pause size={18} /> : <Play size={18} />}
         </button>
@@ -195,7 +195,7 @@ export function Timeline() {
           )}
         </div>
       </div>
-      <button type="button" className={styles.nowBtn} data-live={live || undefined}
+      <button type="button" className={styles.nowBtn} data-frost="" data-live={live || undefined}
         onClick={() => { resetToNow(); setCenter(useAppStore.getState().simTime); }}
         aria-label={historical ? 'Вернуться к началу витка' : flight ? 'Вернуться к началу полёта' : live ? 'В реальном времени' : 'Вернуться к текущему времени'}>
         <RotateCcw size={15} aria-hidden="true" />

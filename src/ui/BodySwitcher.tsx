@@ -2,7 +2,7 @@ import { Check, ChevronDown } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { BODIES, BODY_IDS, type BodyId } from '../physics/bodies';
 import { useAppStore } from '../state/store';
-import { BODY_THUMB } from '../views/assets';
+import { BODY_THUMB, TEXTURES } from '../views/assets';
 import styles from './BodySwitcher.module.css';
 import { nextRovingIndex, rovingKeyDown, rovingTabIndex } from './roving';
 
@@ -174,8 +174,10 @@ function BodyMenu() {
 }
 
 function BodyDisc({ id }: { id: BodyId }) {
+  const winterEarth = useAppStore((s) => id === 'earth' && s.winterTheme);
+  const texture = winterEarth ? TEXTURES.winterThumb : BODY_THUMB[id];
   return (
-    <span className={styles.disc} data-body={id} style={{ backgroundImage: `url(${BODY_THUMB[id]})` }} aria-hidden="true">
+    <span className={styles.disc} data-body={id} style={{ backgroundImage: `url(${texture})` }} aria-hidden="true">
       <span className={styles.ring} />
     </span>
   );

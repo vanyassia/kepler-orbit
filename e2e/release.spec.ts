@@ -194,7 +194,7 @@ test('P01, P02. Снимок виден до сети и карта не заг�
   });
   const heavier: string[] = [];
   page.on('request', (request) => {
-    if (/GlobeView-|earth_(day|night)_8k/.test(request.url())) heavier.push(request.url());
+    if (/GlobeView-|earth_(day(_winter)?|night)_(8k|16k)/.test(request.url())) heavier.push(request.url());
   });
   await start(page);
   try {
@@ -211,7 +211,7 @@ test('P01, P02. Снимок виден до сети и карта не заг�
 for (const fallback of ['повтор', 'подробный снимок'] as const) {
   test(`Дневная текстура восстанавливается после ошибки загрузки: ${fallback}`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    const preview = /\/textures\/earth_day_2k\.webp(?:\?|$)/;
+    const preview = /\/textures\/earth_day_winter_2k\.webp(?:\?|$)/;
     const fixture = (route: Route) => route.fulfill({
       contentType: 'image/svg+xml',
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="1024"><rect width="100%" height="100%" fill="#1ee33a"/></svg>',
@@ -222,7 +222,7 @@ for (const fallback of ['повтор', 'подробный снимок'] as co
       return fallback === 'повтор' && new URL(route.request().url()).searchParams.has('texture-retry')
         ? fixture(route) : route.fulfill({ status: 503, body: '' });
     });
-    if (fallback === 'подробный снимок') await page.route('**/textures/earth_day_8k.webp', fixture);
+    if (fallback === 'подробный снимок') await page.route('**/textures/earth_day_winter_8k.webp', fixture);
 
     await page.goto('/?sat=-9611&view=2d');
     await expect(heading(page, 'Восток-1')).toBeVisible();
@@ -486,23 +486,34 @@ test('Быстрый выбор, раскрытые параметры и мас
 });
 
 test('Новогоднее оформление можно отключить и вернуть без смены спутника', async ({ page }) => {
+  let surface = '';
+  page.on('response', (response) => {
+    if (response.ok() && response.url().includes('/textures/earth_day_')) surface = response.url();
+  });
   await page.goto('/?sat=20580&view=2d');
   await expect(heading(page, 'Хаббл')).toBeVisible();
   const views = page.getByRole('tablist', { name: 'Вид', exact: true });
   const snow = () => views.evaluate((el) => getComputedStyle(el, '::before').maskImage);
+  const frost = () => views.evaluate((el) => getComputedStyle(el, '::after').maskImage);
   const settings = page.getByRole('button', { name: 'Настройки' });
   const toggle = page.getByRole('switch', { name: 'Новогоднее оформление' });
   await expect.poll(snow).toContain('url(');
+  await expect.poll(frost).toContain('url(');
+  await expect.poll(() => surface).toContain('earth_day_winter_2k');
   await settings.click();
   await expect(toggle).toBeChecked();
   await toggle.press('Space');
   await expect.poll(snow).toBe('none');
+  await expect.poll(frost).toBe('none');
+  await expect.poll(() => surface).toContain('earth_day_2k');
   await page.reload();
   await settings.click();
   await expect(toggle).not.toBeChecked();
   await toggle.click();
   await page.keyboard.press('Escape');
   await expect.poll(snow).toContain('url(');
+  await expect.poll(frost).toContain('url(');
+  await expect.poll(() => surface).toContain('earth_day_winter_2k');
   await expect(heading(page, 'Хаббл')).toBeVisible();
 });
 

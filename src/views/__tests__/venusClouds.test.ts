@@ -36,7 +36,7 @@ describe('Облачный слой Венеры', () => {
     expect(globeTexturePlan('venus', 'standard', true, false, false)).toEqual({ day: [...SURFACE.venus], venusClouds: [] });
     expect(globeTexturePlan('venus', 'standard', true, false, true)).toEqual({ day: [], venusClouds: [...VENUS_CLOUDS] });
     expect(globeTexturePlan('earth', 'ultra', true, false, false).day).toEqual([TEXTURES.day2k, TEXTURES.day8k, TEXTURES.day16k]);
-    expect(globeTexturePlan('earth', 'ultra', true, true, false).day).toEqual([...SURFACE.earth]);
+    expect(globeTexturePlan('earth', 'ultra', true, true, false).day).toEqual([TEXTURES.day2k]);
   });
 
   it('список текстур облаков Венеры указывает на подготовленные WebP-файлы', () => {
