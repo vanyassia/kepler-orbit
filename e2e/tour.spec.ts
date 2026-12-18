@@ -7,6 +7,29 @@ test.beforeEach(async ({ page }) => {
   await page.route('https://celestrak.org/**', (route) => route.abort());
 });
 
+test('Прежний посетитель видит обучение один раз и сохраняет свои данные', async ({ page }) => {
+  const saved = {
+    startupView: '2d', displayZone: 'UTC', winterTheme: false,
+    favorites: [{ body: 'earth', id: 25544, title: 'МКС' }],
+    customSats: [{
+      id: 2 ** 52 + 1, name: 'Альфа', body: 'earth', hPeri: 500, hApo: 1800, inclinationDeg: 50,
+      raanDeg: 0, argPerigeeDeg: 0, meanAnomalyDeg: 0, epochMs: Date.now(),
+    }],
+  };
+  await page.addInitScript((state) => {
+    if (!localStorage.getItem('kepler:prefs')) {
+      localStorage.setItem('kepler:prefs', JSON.stringify({ version: 3, state }));
+    }
+  }, saved);
+  await page.goto('/');
+  await expect(tour(page)).toContainText('Шаг 1 из 3');
+  await tour(page).getByText('Пропустить').click();
+  await page.reload();
+  await expect(page.getByRole('application', { name: /Карта с трассой/ })).toBeVisible();
+  await expect(tour(page)).toBeHidden();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('kepler:prefs')!).state)).toMatchObject(saved);
+});
+
 test('Обучение при первом входе, шаг назад и завершение с клавиатуры', async ({ page }) => {
   await page.goto('/?sat=20580&view=2d');
   const dialog = tour(page);

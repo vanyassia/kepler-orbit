@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { initialView } from '../displayPreferences';
+import { initialView, markTourShown, shouldShowTour } from '../displayPreferences';
 import { useAppStore } from '../store';
 
 const storage = vi.hoisted(() => {
@@ -19,9 +19,20 @@ beforeEach(() => {
 });
 
 describe('Вид при открытии', () => {
-  it('при первом входе открывает глобус с обучением', async () => {
-    await useAppStore.persist.rehydrate();
+  it('при первом входе открывает глобус с обучением', () => {
     expect(useAppStore.getState()).toMatchObject({ startupView: '3d', view: '3d', tourOpen: true });
+  });
+
+  it('один раз показывает новую версию обучения независимо от сохранённых настроек', () => {
+    useAppStore.getState().setDisplayZone('UTC');
+    const saved = storage.get(KEY);
+    storage.set('kepler:tour', '0');
+    expect(shouldShowTour()).toBe(true);
+    markTourShown();
+    expect(shouldShowTour()).toBe(false);
+    expect(storage.get(KEY)).toBe(saved);
+    useAppStore.getState().resetDisplayPreferences();
+    expect(shouldShowTour()).toBe(false);
   });
 
   it('предпочитает вид из ссылки, иначе берёт настройку пользователя', () => {
@@ -65,7 +76,7 @@ describe('Настройки отображения', () => {
     storage.set(KEY, JSON.stringify({ version: 3, state: { ...display, layers: { cities: false }, revsForward: 5 } }));
 
     await useAppStore.persist.rehydrate();
-    expect(useAppStore.getState()).toMatchObject({ startupView: '3d', displayZone: 'MSK', winterTheme: true, layers: { cities: false }, revsForward: 5, tourOpen: false });
+    expect(useAppStore.getState()).toMatchObject({ startupView: '3d', displayZone: 'MSK', winterTheme: true, layers: { cities: false }, revsForward: 5, tourOpen: true });
   });
 
   it('сбрасывает отображение и сохраняет свой спутник, его орбиту и поиск пролётов', () => {

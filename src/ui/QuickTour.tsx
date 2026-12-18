@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { markTourShown } from '../state/displayPreferences';
 import { useAppStore } from '../state/store';
 import styles from './QuickTour.module.css';
 
@@ -31,7 +32,10 @@ export function QuickTour() {
 
   useLayoutEffect(() => {
     const node = dialog.current!;
-    if (!node.open) node.showModal();
+    if (!node.open) {
+      node.showModal();
+      markTourShown();
+    }
     next.current?.focus({ preventScroll: true });
 
     // Размеры поля поиска и переключателя меняются при загрузке шрифта и повороте экрана.

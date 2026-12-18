@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { tleChecksum } from '../src/data/tle';
+import { TOUR_VERSION } from '../src/state/displayPreferences';
 
 const catalog = 'https://celestrak.org/**/gp.php?**';
 const snapshotUrl = '**/data/fallback-gp.json';
@@ -28,11 +29,7 @@ const errors = new WeakMap<Page, string[]>();
 
 test.beforeEach(async ({ page }) => {
   // Эти сценарии начинаются после первого посещения. Сам вход проверяем в tour.spec.ts.
-  await page.addInitScript(() => {
-    if (!localStorage.getItem('kepler:prefs')) {
-      localStorage.setItem('kepler:prefs', JSON.stringify({ version: 3, state: {} }));
-    }
-  });
+  await page.addInitScript((version) => localStorage.setItem('kepler:tour', version), TOUR_VERSION);
   const unexpected: string[] = [];
   errors.set(page, unexpected);
   page.on('pageerror', (error) => unexpected.push(error.message));
@@ -126,7 +123,8 @@ test('F03. Адрес своей орбиты различает профили,
   const other = await browser.newContext();
   try {
     await other.route(catalog, (route) => route.abort());
-    await other.addInitScript(() => {
+    await other.addInitScript((version) => {
+      localStorage.setItem('kepler:tour', version);
       if (localStorage.getItem('kepler:prefs')) return;
       localStorage.setItem('kepler:prefs', JSON.stringify({
         version: 3,
@@ -135,7 +133,7 @@ test('F03. Адрес своей орбиты различает профили,
           raanDeg: 0, argPerigeeDeg: 0, meanAnomalyDeg: 0, epochMs: Date.now(),
         }] },
       }));
-    });
+    }, TOUR_VERSION);
     const copy = await other.newPage();
     await copy.goto(address);
     await expect(copy.getByRole('alert')).toContainText('сохранена в другом браузере');

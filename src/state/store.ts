@@ -20,7 +20,7 @@ import { POPULAR_SATELLITES } from '../data/popular';
 import { isBodyId, type BodyId } from '../physics/bodies';
 import type { PreparedOrbit } from '../physics/propagate';
 import { prepareOrbit } from '../physics/propagate';
-import { DISPLAY_ZONES, drawerSidebar, isViewMode, type DisplayZone, type ViewMode } from './displayPreferences';
+import { DISPLAY_ZONES, drawerSidebar, isViewMode, shouldShowTour, type DisplayZone, type ViewMode } from './displayPreferences';
 
 export type { ViewMode } from './displayPreferences';
 /** board — «Вид с борта»: камера на спутнике смотрит вниз, на подспутниковую точку. */
@@ -318,7 +318,7 @@ export const useAppStore = create<AppState>()(
     return { favorites: rest.length === favorites.length ? [...rest, item] : rest };
   }),
   sidebarOpen: !drawerSidebar(),
-  tourOpen: true,
+  tourOpen: shouldShowTour(),
   setTourOpen: (tourOpen) => set({ tourOpen }),
   exportOpen: false,
   presenting: false,
@@ -562,9 +562,6 @@ export const useAppStore = create<AppState>()(
           typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : fallback;
         return {
           ...current,
-          // При первом запуске приложение само сохраняет настройки. Их наличие
-          // отличает повторный вход, даже если обучение прервали перезагрузкой.
-          tourOpen: persisted == null,
           startupView: isViewMode(p.startupView) ? p.startupView : current.startupView,
           displayZone: DISPLAY_ZONES.find((zone) => zone === p.displayZone) ?? current.displayZone,
           winterTheme: typeof p.winterTheme === 'boolean' ? p.winterTheme : current.winterTheme,
