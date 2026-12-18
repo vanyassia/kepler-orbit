@@ -10,7 +10,12 @@ const data = (route: Route, items: unknown[]) => route.fulfill({
   json: items,
   headers: { 'Access-Control-Allow-Origin': '*' },
 });
-const start = (page: Page) => page.goto('/?view=2d');
+// WebKit может пропустить нажатие в момент смены заглушки на карту.
+const waitForMap = (page: Page) => expect(page.getByRole('application', { name: /Карта с трассой/ })).toBeVisible();
+async function start(page: Page) {
+  await page.goto('/?view=2d');
+  await waitForMap(page);
+}
 const searchBox = (page: Page) => page.getByRole('combobox', { name: 'Поиск спутника' });
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, level: 1, exact: true });
 
@@ -46,6 +51,7 @@ test.afterEach(({ page }) => {
 test('F01, A06, A07. Выбор из текущего поиска и выход с клавиатуры', async ({ page, browserName }) => {
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   await page.goto('/?sat=20580&view=2d');
+  await waitForMap(page);
   await expect(heading(page, 'Хаббл')).toBeVisible();
   const search = searchBox(page);
   await search.fill('ZARYA');
@@ -112,7 +118,6 @@ async function createOrbit(page: Page, name: string) {
 
 test('F03. Адрес своей орбиты различает профили, старый номер не подменяет орбиту', async ({ page, browser }) => {
   await start(page);
-  await expect(page.getByRole('application', { name: /Карта с трассой/ })).toBeVisible();
   await createOrbit(page, 'Альфа');
   const address = page.url();
   await page.reload();
@@ -203,7 +208,7 @@ test('P01, P02. Снимок виден до сети и карта не заг�
   page.on('request', (request) => {
     if (/GlobeView-|earth_(day(_winter)?|night)_(8k|16k)/.test(request.url())) heavier.push(request.url());
   });
-  await start(page);
+  await page.goto('/?view=2d');
   try {
     await expect(heading(page, 'МКС')).toBeVisible({ timeout: 3000 });
     await expect(page.getByRole('button', { name: /Источник данных.*Встроенный снимок/ })).toBeVisible();
@@ -423,6 +428,7 @@ test('Панель, избранное и выбор небесного тела
   const star = page.getByRole('button', { name: 'Избранное', exact: true });
   await star.click();
   await page.reload();
+  await waitForMap(page);
   await expect(star).toHaveAttribute('aria-pressed', 'true');
   await searchBox(page).click();
   await expect(page.getByRole('option').first()).toContainText('МКС');
@@ -466,7 +472,6 @@ test('Шкала меняет масштаб без сдвига времени 
 
 test('Быстрый выбор, раскрытые параметры и масштаб по периоду спутника', async ({ page }) => {
   await start(page);
-  await expect(page.getByRole('application', { name: /Карта с трассой/ })).toBeVisible();
   const sidebar = page.getByRole('complementary');
   await expect(heading(page, 'МКС')).toBeVisible();
   await expect(sidebar.locator('time')).toContainText('UTC');
@@ -499,6 +504,7 @@ test('Новогоднее оформление можно отключить и
     if (response.ok() && response.url().includes('/textures/earth_day_')) surface = response.url();
   });
   await page.goto('/?sat=20580&view=2d');
+  await waitForMap(page);
   await expect(heading(page, 'Хаббл')).toBeVisible();
   const views = page.getByRole('tablist', { name: 'Вид', exact: true });
   const snow = () => views.evaluate((el) => getComputedStyle(el, '::before').maskImage);
@@ -515,6 +521,7 @@ test('Новогоднее оформление можно отключить и
   await expect.poll(frost).toBe('none');
   await expect.poll(() => surface).toContain('earth_day_2k');
   await page.reload();
+  await waitForMap(page);
   await settings.click();
   await expect(toggle).not.toBeChecked();
   await toggle.click();
