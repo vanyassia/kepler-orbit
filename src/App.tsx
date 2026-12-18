@@ -23,6 +23,10 @@ function readUrl(startupView: ViewMode): { sat: number; body: BodyId; view: View
   return { sat: validSat ? sat : DEFAULT_SATELLITE[body], body, view: initialView(q.get('view'), body, startupView) };
 }
 
+// Выбираем панель до первого рендера, чтобы по ссылке на карту не загружать ещё и модуль 3D.
+const initial = readUrl(useAppStore.getState().startupView);
+useAppStore.setState({ view: initial.view });
+
 export function App() {
   useSimClock();
   const loadNorad = useAppStore((s) => s.loadNorad);
@@ -33,10 +37,7 @@ export function App() {
 
   // При запуске ссылка имеет приоритет над настройкой начального вида.
   useEffect(() => {
-    const state = useAppStore.getState();
-    const { sat, body, view } = readUrl(state.startupView);
-    state.setView(view);
-    void loadNorad(sat, body);
+    void loadNorad(initial.sat, initial.body);
   }, [loadNorad]);
 
   // Оттенок оформления под выбранное тело

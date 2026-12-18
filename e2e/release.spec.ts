@@ -559,3 +559,28 @@ test.describe('Нижняя панель', () => {
     await expect(page.getByRole('combobox', { name: 'Скорость симуляции' })).toHaveValue('60');
   });
 });
+
+test('Глобус при первом входе, развёртка в карту и обратная свёртка', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const globe = page.getByRole('tab', { name: 'Глобус', exact: true });
+  const map = page.getByRole('tab', { name: 'Карта', exact: true });
+  await expect(globe).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('[data-done="true"]')).toBeAttached({ timeout: 10000 });
+  const active = page.locator('[data-unfold]');
+  for (const [tab, visible, hidden] of [[map, 'Карта', 'Трёхмерный вид'], [globe, 'Трёхмерный вид', 'Карта']] as const) {
+    await tab.click();
+    // Ловим кадр, когда обе панели смонтированы и поверхность рисует WebGL.
+    await page.waitForFunction(() => {
+      const pane = document.querySelector<HTMLElement>('[data-unfold] section[aria-label="Трёхмерный вид"]');
+      return pane?.style.getPropertyValue('--globe-ui') === '0' && pane.style.getPropertyValue('--fold-opacity') === '1';
+    }, undefined, { timeout: 6000 });
+    await expect(active).toHaveCount(0);
+    await expect(page.locator(`section[aria-label="${visible}"] canvas`)).toBeVisible();
+    await expect(page.locator(`section[aria-label="${hidden}"]`)).toBeHidden();
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await map.click();
+  await expect(active).toHaveCount(0);
+  await expect(page.getByRole('application', { name: /Карта с трассой/ })).toBeVisible();
+});

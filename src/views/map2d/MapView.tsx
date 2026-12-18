@@ -24,12 +24,13 @@ import { frameDue, MIN_SHIFT_PX, peakAngularRateDeg, simMsPerShift } from '../fr
 import { pickLevel } from '../imageChunks';
 import { futureTrackLegend, nodesInWindow, orbitSource, Revolutions, revolutionColor, TrackCache, trackSpan } from '../trackCache';
 import { venusCloudShift } from '../venusClouds';
+import type { MapFrame } from '../unfold';
 import type { BorderPaths } from './geo';
 import { loadBorders, WORLD_W } from './geo';
 import { followStep, lonStep } from './follow';
 import { createNightMasks, updateNightMasks } from './nightMask';
 import type { MapScene, PassZone, View } from './renderMap';
-import { COLORS, renderBase, renderLines, renderMap, smoothingFor, toScreen, toWorldLonLat } from './renderMap';
+import { COLORS, renderBase, renderLines, renderMap, smoothingFor, toScreen, toWorldLonLat, unfoldSurface } from './renderMap';
 import styles from './MapView.module.css';
 
 const MAX_ZOOM = 20;
@@ -63,7 +64,7 @@ function baseFit(w: number, h: number) {
   return { s0, ox0: (w - 360 * s0) / 2, oy0: (h - 180 * s0) / 2 };
 }
 
-export default function MapView() {
+export default function MapView({ mapFrame }: { mapFrame: React.RefObject<MapFrame | null> }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const legendRef = useRef<HTMLUListElement>(null);
   const footerRef = useRef<HTMLDivElement>(null);
@@ -451,7 +452,7 @@ export default function MapView() {
         };
       }
       const title = st.record ? labelTitle(st.record.elements) : '';
-      renderMap(ctx, {
+      const mapScene: MapScene = {
         view,
         layers: st.layers,
         base,
@@ -486,7 +487,12 @@ export default function MapView() {
         bottomInset: bottomInsetRef.current,
         hoverCity: hoverRef.current,
         passZone,
-      });
+      };
+      renderMap(ctx, mapScene);
+      mapFrame.current = !imagery || daySource ? {
+        view,
+        surface: () => unfoldSurface(mapScene, scene, nightSource, cloudShift),
+      } : null;
       // Первый кадр уже готов, можно выгружать карту и записывать видео.
       unregisterSnapshot ??= registerSnapshot('map', {
         canvas: () => useAppStore.getState().view === '3d' ? null : canvas,
@@ -507,6 +513,7 @@ export default function MapView() {
     });
     schedule();
     return () => {
+      mapFrame.current = null;
       scheduleRef.current = null;
       unsubscribe();
       unregisterSnapshot?.();

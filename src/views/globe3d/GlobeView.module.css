@@ -246,3 +246,7 @@
     align-items: flex-end;
   }
 }
+
+.wrap > :is(.toolbar, .labels, .boardMark, .loader:not([data-done='true'])) {
+  opacity: var(--globe-ui, 1);
+}

@@ -9,6 +9,7 @@ import { useAppStore } from '../../state/store';
 import { LayersMenu, RevsControl } from '../../ui/LayersMenu';
 import { rovingKeyDown, rovingTabIndex } from '../../ui/roving';
 import { LIGHT_DEVICE, surfaceCredit } from '../assets';
+import type { Unfold } from '../unfold';
 import { registerSnapshot } from '../snapshot';
 import { CAMERA_FOV, GlobeScene } from './GlobeScene';
 import styles from './GlobeView.module.css';
@@ -25,7 +26,7 @@ const BOARD_LINES = 'M0 -26 V -15 M0 15 V 26 M-26 0 H -15 M15 0 H 26';
 const BOARD_ARROW = 'M-5 -30 L0 -37 L5 -30';
 
 /** 3D-вид: глобус, орбита, трасса. Загружается отдельным чанком (three.js). */
-export default function GlobeView() {
+export default function GlobeView({ unfold }: { unfold: Unfold | null }) {
   const camera = useAppStore((s) => s.camera);
   const setCamera = useAppStore((s) => s.setCamera);
   const quality = useAppStore((s) => s.quality);
@@ -80,7 +81,7 @@ export default function GlobeView() {
         className={styles.canvas}
         // Кадр рисуется по требованию: когда идёт время, двигается камера или что-то изменилось.
         // На паузе с неподвижной камерой видеокарта не работает впустую (раньше — 60 кадров в секунду всегда)
-        frameloop={hidden ? 'never' : 'demand'}
+        frameloop={hidden && !unfold ? 'never' : 'demand'}
         // Полная чёткость на компьютере; на телефонах и слабых устройствах — не выше 1,5 (пикселей на 44 % меньше)
         dpr={LIGHT_DEVICE ? [1, 1.5] : [1, 2]}
         camera={{ fov: CAMERA_FOV, near: 0.005, far: 3000, position: [0, 1.6, 4.2] }}
@@ -96,7 +97,7 @@ export default function GlobeView() {
         }}
       >
         <Suspense fallback={null}>
-          <GlobeScene overlay={overlay} onReady={() => setReady(true)} />
+          <GlobeScene unfold={unfold} overlay={overlay} onReady={() => setReady(true)} />
         </Suspense>
       </Canvas>
       <div ref={overlay} className={styles.labels} aria-hidden="true" />

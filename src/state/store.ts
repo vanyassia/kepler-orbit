@@ -232,7 +232,7 @@ function timeOnPlay(state: AppState, playing: boolean): number {
 }
 
 const defaultDisplay = {
-  startupView: '2d',
+  startupView: '3d',
   displayZone: 'MSK',
   winterTheme: true,
   camera: 'free',
@@ -527,7 +527,7 @@ export const useAppStore = create<AppState>()(
       // Настройки интерфейса запоминаются в браузере; данные спутника — нет (они в кэше CelesTrak)
       name: 'kepler:prefs',
       version: 3,
-      // v2: вид и последний спутник больше не запоминаются (по умолчанию — МКС на карте)
+      // v2: вид и последний спутник больше не запоминаются
       // v3: новые слои по умолчанию (вспомогательная геометрия выключена) — сохранённые слои сбрасываются
       migrate: (persisted, version) => {
         const p = persisted as Preferences | null;

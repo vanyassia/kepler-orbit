@@ -1,10 +1,11 @@
 import { Cloud, Columns2, Globe2, Map, Mountain, RotateCw, Satellite, SatelliteDish } from 'lucide-react';
-import { lazy, Suspense, useDeferredValue, useRef, ViewTransition } from 'react';
+import { lazy, Suspense, useDeferredValue, useEffect, useRef, useState, ViewTransition } from 'react';
 import { isCustomId } from '../data/custom';
 import { satelliteTitle } from './satelliteTitle';
 import { DEFAULT_SATELLITE } from '../data/orbiters';
 import type { ViewMode } from '../state/store';
 import { useAppStore } from '../state/store';
+import type { MapFrame, Unfold } from '../views/unfold';
 import { ErrorBoundary } from './ErrorBoundary';
 import { RecordingChip } from './RecordingChip';
 import noSignalArt from './illustrations/no-signal.webp';
@@ -35,15 +36,40 @@ const VENUS_MODE_IDS = VENUS_MODES.map((m) => m.id);
 /**
  * Область визуализации: 3D-глобус и/или 2D-карта.
  *
- * Смена вида анимируется переходом (View Transition): оставшаяся панель плавно меняет размер,
+ * Между картой и глобусом разворачиваем поверхность в WebGL. Для «Обоих видов»
+ * оставляем переход браузера (View Transition): оставшаяся панель плавно меняет размер,
  * впервые добавленная проявляется. Состояние лежит в zustand, а его обновления React
  * выполняет синхронно, поэтому панели читают отложенное значение (useDeferredValue) —
  * именно оно запускает переход. Кнопки переключателя показывают выбор сразу.
  */
 export function Workspace() {
   const view = useAppStore((s) => s.view);
-  const shownView = useDeferredValue(view);
-  const setView = useAppStore((s) => s.setView);
+  const deferred = useDeferredValue(view);
+  const body = useAppStore((s) => s.body);
+  const pane = useRef<HTMLElement>(null);
+  const map = useRef<MapFrame | null>(null);
+  const [unfold, setUnfold] = useState<Unfold | null>(null);
+  const shownView = unfold ? view : deferred;
+
+  // Переход запускает только переключатель. Повторный щелчок меняет направление на том же кадре.
+  const setView = (next: ViewMode) => {
+    if (next === view) return;
+    if (next === 'split' || view === 'split' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setUnfold(null);
+    } else if (!unfold) {
+      // Скрытая карта не обновлялась: ждём её свежий кадр с текущим спутником и телом.
+      if (next === '2d') map.current = null;
+      setUnfold({ fromMap: view === '2d', pane, map, finish: () => setUnfold(null) });
+    }
+    useAppStore.getState().setView(next);
+  };
+  useEffect(() => { setUnfold(null); }, [body]);
+  useEffect(() => {
+    if (!unfold) return;
+    // Если код панели, текстура или WebGL недоступны, всё равно открываем выбранный вид.
+    const timeout = window.setTimeout(unfold.finish, 4000);
+    return () => clearTimeout(timeout);
+  }, [unfold, view]);
   const hasRecord = useAppStore((s) => !!s.record);
   const error = useAppStore((s) => s.error);
   const loading = useAppStore((s) => s.loading);
@@ -51,12 +77,12 @@ export function Workspace() {
   // Открытая однажды панель остаётся в документе и только скрывается: заново создавать глобус и карту —
   // это снова загружать снимки в видеокарту, заметная остановка при каждом переключении вида
   const opened = useRef({ globe: false, map: false });
-  opened.current.globe ||= shownView !== '2d';
-  opened.current.map ||= shownView !== '3d';
+  opened.current.globe ||= shownView !== '2d' || !!unfold;
+  opened.current.map ||= shownView !== '3d' || !!unfold;
   const { globe: globeOpened, map: mapOpened } = opened.current;
 
   return (
-    <div className={styles.workspace} data-view={shownView}>
+    <div className={styles.workspace} data-view={shownView} data-unfold={unfold ? (unfold.fromMap ? 'fold' : 'unfold') : undefined}>
       <div
         className={styles.switcher}
         data-snow=""
@@ -88,12 +114,12 @@ export function Workspace() {
       <RecordingChip />
       {globeOpened && (
         <ViewTransition key="globe" enter="pane-in" update="pane-move" default="none">
-          <section className={styles.pane} aria-label="Трёхмерный вид" hidden={shownView === '2d'}>
-            <ErrorBoundary fallback={<GlobeLoadFailed />}>
+          <section ref={pane} className={styles.pane} aria-label="Трёхмерный вид" inert={!!unfold} hidden={!unfold && shownView === '2d'}>
+            <ErrorBoundary fallback={<GlobeLoadFailed unfold={unfold} />}>
               <Suspense fallback={<div className={styles.loading}>Загрузка глобуса…</div>}>
                 {/* Глобус проявляется, когда загрузился его код; надпись загрузки исчезает сразу */}
                 <ViewTransition enter="fade-in" default="none">
-                  <GlobeView />
+                  <GlobeView unfold={unfold} />
                 </ViewTransition>
               </Suspense>
             </ErrorBoundary>
@@ -102,10 +128,10 @@ export function Workspace() {
       )}
       {mapOpened && (
         <ViewTransition key="map" enter="pane-in" update="pane-move" default="none">
-          <section className={styles.pane} aria-label="Карта" hidden={shownView === '3d'}>
-            <ErrorBoundary fallback={<ViewFailed title="Карта не загрузилась" hint="Страница устарела после обновления сайта или пропала связь." />}>
+          <section className={styles.pane} aria-label="Карта" inert={!!unfold} hidden={!unfold && shownView === '3d'}>
+            <ErrorBoundary fallback={<ViewFailed unfold={unfold} title="Карта не загрузилась" hint="Страница устарела после обновления сайта или пропала связь." />}>
               <Suspense fallback={<div className={styles.loading}>Загрузка карты…</div>}>
-                <MapView />
+                <MapView mapFrame={map} />
               </Suspense>
             </ErrorBoundary>
           </section>
@@ -151,15 +177,16 @@ function VenusSurfaceSwitch() {
   );
 }
 
-function GlobeLoadFailed() {
+function GlobeLoadFailed({ unfold }: { unfold: Unfold | null }) {
   const globeOnly = useAppStore((s) => s.view === '3d');
-  return <ViewFailed title="Глобус не запустился"
+  return <ViewFailed unfold={unfold} title="Глобус не запустился"
     hint="Проверьте подключение к интернету и поддержку WebGL в браузере. Карту можно открыть без WebGL."
     showMap={globeOnly} />;
 }
 
 /** Панель не смогла запуститься: что случилось и что делать дальше. */
-function ViewFailed({ title, hint, showMap = false }: { title: string; hint: string; showMap?: boolean }) {
+function ViewFailed({ title, hint, showMap = false, unfold }: { title: string; hint: string; showMap?: boolean; unfold: Unfold | null }) {
+  useEffect(() => { unfold?.finish(); }, [unfold]);
   const setView = useAppStore((s) => s.setView);
   return (
     <div className={styles.empty} role="alert">

@@ -198,6 +198,46 @@ export function renderLines(ctx: CanvasRenderingContext2D, sc: StaticScene): voi
   ctx.restore();
 }
 
+function drawTracks(ctx: CanvasRenderingContext2D, sc: MapScene, px: number) {
+  // Трасса (граница дня и ночи видна по затенению — отдельной линией не рисуется) с цветом по виткам — во всю яркость по всему окну
+  if (sc.track) {
+    const color = (tau: number) => revolutionColor(sc.revs ? sc.revs.offsetAt(tau) : 0);
+    drawTrack(ctx, sc.track.past, px, false, color);
+    drawTrack(ctx, sc.track.future, px, true, color);
+  }
+}
+
+/** Текстура всей планеты для одного перехода, даже если на экране лишь часть карты.
+ * Подписи и значки оставляем плоскому виду, чтобы их не изгибало у полюсов. */
+export function unfoldSurface(sc: MapScene, scene: StaticScene, night: StaticScene['day'], shift: number | null) {
+  const width = 2048;
+  const w = Math.max(900, Math.min(1400, sc.view.s * WORLD_W));
+  const view = { w, h: w / 2, s: w / WORLD_W, ox: 0, oy: 0, k: 1, dpr: width / w };
+  const makeCanvas = () => Object.assign(document.createElement('canvas'), { width, height: width / 2 });
+  const canvas = makeCanvas();
+  const ctx = canvas.getContext('2d')!;
+  const world = { ...scene, view };
+  renderBase(ctx, world, shift);
+  setWorld(ctx, view);
+  if (sc.layers.night) {
+    ctx.drawImage(sc.masks.dark, 0, 0, WORLD_W, WORLD_H);
+    if (night && sc.layers.imagery) {
+      const lights = makeCanvas();
+      const lctx = lights.getContext('2d')!;
+      lctx.drawImage(night, 0, 0, lights.width, lights.height);
+      lctx.globalCompositeOperation = 'destination-in';
+      lctx.drawImage(sc.masks.lights, 0, 0, lights.width, lights.height);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.drawImage(lights, 0, 0, WORLD_W, WORLD_H);
+      ctx.globalCompositeOperation = 'source-over';
+      lights.width = 0;
+    }
+  }
+  renderLines(ctx, world);
+  drawTracks(ctx, sc, 1 / view.s);
+  return canvas;
+}
+
 /** Кадр карты: готовые слои, ночь и всё, что движется вместе со временем. */
 export function renderMap(ctx: CanvasRenderingContext2D, sc: MapScene): void {
   const { view: v, layers } = sc;
@@ -226,12 +266,7 @@ export function renderMap(ctx: CanvasRenderingContext2D, sc: MapScene): void {
   // Круг поиска пролётов — под трассой: трасса главнее
   if (sc.passZone) drawPassCircle(ctx, sc.passZone.circle, px);
 
-  // Трасса (граница дня и ночи видна по затенению — отдельной линией не рисуется) с цветом по виткам — во всю яркость по всему окну
-  if (sc.track) {
-    const color = (tau: number) => revolutionColor(sc.revs ? sc.revs.offsetAt(tau) : 0);
-    drawTrack(ctx, sc.track.past, px, false, color);
-    drawTrack(ctx, sc.track.future, px, true, color);
-  }
+  drawTracks(ctx, sc, px);
   ctx.restore();
 
   // Далее — в экранных координатах (чёткие значки и подписи)

@@ -19,6 +19,10 @@ beforeEach(() => {
 });
 
 describe('Вид при открытии', () => {
+  it('при первом входе открывает глобус', () => {
+    expect(useAppStore.getState()).toMatchObject({ startupView: '3d', view: '3d' });
+  });
+
   it('предпочитает вид из ссылки, иначе берёт настройку пользователя', () => {
     expect(initialView('3d', 'earth', 'split')).toBe('3d');
     expect(initialView(null, 'earth', 'split')).toBe('split');
@@ -41,7 +45,7 @@ describe('Настройки отображения', () => {
     storage.set(KEY, saved);
 
     await useAppStore.persist.rehydrate();
-    expect(useAppStore.getState()).toMatchObject({ startupView: 'split', displayZone: 'local', view: '2d' });
+    expect(useAppStore.getState()).toMatchObject({ startupView: 'split', displayZone: 'local', view: '3d' });
   });
 
   it('запоминает отключение новогоднего оформления и возвращает его при сбросе', async () => {
@@ -60,7 +64,7 @@ describe('Настройки отображения', () => {
     storage.set(KEY, JSON.stringify({ version: 3, state: { ...display, layers: { cities: false }, revsForward: 5 } }));
 
     await useAppStore.persist.rehydrate();
-    expect(useAppStore.getState()).toMatchObject({ startupView: '2d', displayZone: 'MSK', winterTheme: true, layers: { cities: false }, revsForward: 5 });
+    expect(useAppStore.getState()).toMatchObject({ startupView: '3d', displayZone: 'MSK', winterTheme: true, layers: { cities: false }, revsForward: 5 });
   });
 
   it('сбрасывает отображение и сохраняет свой спутник, его орбиту и поиск пролётов', () => {
@@ -70,7 +74,7 @@ describe('Настройки отображения', () => {
       name: 'Свой спутник', body: 'earth', hPeri: 400, hApo: 420,
       inclinationDeg: 51, raanDeg: 0, argPerigeeDeg: 0, meanAnomalyDeg: 0,
     });
-    actions.setStartupView('3d');
+    actions.setStartupView('2d');
     actions.setDisplayZone('UTC');
     actions.setCamera('board');
     actions.setQuality('ultra');
@@ -81,7 +85,7 @@ describe('Настройки отображения', () => {
 
     actions.resetDisplayPreferences();
     const after = useAppStore.getState();
-    expect(after).toMatchObject({ startupView: '2d', displayZone: 'MSK', camera: 'free', quality: 'standard', layers: defaults.layers, revsBack: 1, revsForward: 2, passDays: 7 });
+    expect(after).toMatchObject({ startupView: '3d', displayZone: 'MSK', camera: 'free', quality: 'standard', layers: defaults.layers, revsBack: 1, revsForward: 2, passDays: 7 });
     expect(after.customSats).toBe(before.customSats);
     expect(after.orbit).toBe(before.orbit);
     expect(JSON.parse(storage.get(KEY)!).state.customSats).toEqual(before.customSats);

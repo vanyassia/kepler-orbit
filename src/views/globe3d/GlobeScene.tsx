@@ -46,6 +46,8 @@ import type { LabelSpec } from './LabelLayer';
 import { LabelLayer, OFFSET } from './LabelLayer';
 import { venusCloudShift } from '../venusClouds';
 import { atmosphereShader, cloudsShader, earthShader } from './shaders';
+import type { Unfold } from '../unfold';
+import { UnfoldSurface } from './UnfoldSurface';
 import { useEarthTextures } from './textures';
 import { createNaturalModels, loadMoonSurface, placeNatural } from './naturalModel';
 import { createSputnikModel, createVostokModel, SPUTNIK_SPAN, VOSTOK_SPAN } from './historicModels';
@@ -174,7 +176,7 @@ function lineMaterial(color: string, width: number, opacity: number, dashed = fa
   return m;
 }
 
-export function GlobeScene({ overlay, onReady }: { overlay: React.RefObject<HTMLDivElement | null>; onReady?: () => void }) {
+export function GlobeScene({ overlay, onReady, unfold }: { unfold: Unfold | null; overlay: React.RefObject<HTMLDivElement | null>; onReady?: () => void }) {
   const gl = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
   const controls = useThree((s) => s.controls) as unknown as OrbitControlsImpl | null;
@@ -968,6 +970,7 @@ export function GlobeScene({ overlay, onReady }: { overlay: React.RefObject<HTML
 
   return (
     <>
+      {unfold && <UnfoldSurface transition={unfold} planet={earthGroup} polarRatio={polarRatio} ready={!!(tex.day || tex.venusClouds)} />}
       <OrbitControls makeDefault enabled={!board} enableDamping dampingFactor={0.08} enablePan={false} minDistance={1.15} maxDistance={MAX_CAMERA_DISTANCE} rotateSpeed={0.5} zoomSpeed={0.8} />
 
       {/* Звёздное небо — неподвижно в АГЭСК */}
