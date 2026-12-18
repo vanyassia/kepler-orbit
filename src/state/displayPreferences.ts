@@ -5,7 +5,7 @@ export const DRAWER_QUERY = '(max-width: 1100px)';
 export const drawerSidebar = () => typeof matchMedia !== 'undefined' && matchMedia(DRAWER_QUERY).matches;
 
 // Версия обучения независима от настроек. Смена номера повторит показ для всех.
-export const TOUR_VERSION = '1';
+export const TOUR_VERSION = '2';
 const TOUR_KEY = 'kepler:tour';
 
 export function shouldShowTour(): boolean {

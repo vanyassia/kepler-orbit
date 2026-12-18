@@ -73,10 +73,28 @@ describe('Настройки отображения', () => {
   });
 
   it.each([{}, { startupView: 'unknown', displayZone: 'GMT', winterTheme: 'false' }])('читает прежние и ошибочные настройки', async (display) => {
-    storage.set(KEY, JSON.stringify({ version: 3, state: { ...display, layers: { cities: false }, revsForward: 5 } }));
+    storage.set(KEY, JSON.stringify({ version: 4, state: { ...display, layers: { cities: false }, revsForward: 5 } }));
 
     await useAppStore.persist.rehydrate();
     expect(useAppStore.getState()).toMatchObject({ startupView: '3d', displayZone: 'MSK', winterTheme: true, layers: { cities: false }, revsForward: 5, tourOpen: true });
+  });
+
+  it.each([1, 2, 3])('сбрасывает настройки версии %i, включая поиск пролётов, один раз', async (version) => {
+    storage.set(KEY, JSON.stringify({ version, state: {
+      startupView: 'split', displayZone: 'UTC', winterTheme: false, camera: 'follow', quality: 'ultra',
+      layers: { grid: false }, passDays: 7, passRadius: { earth: 500 }, revsBack: 4, revsForward: 6,
+    } }));
+    await useAppStore.persist.rehydrate();
+    const saved = JSON.parse(storage.get(KEY)!);
+    expect(saved.version).toBe(4);
+    expect(saved.state).toMatchObject({
+      startupView: '3d', displayZone: 'MSK', winterTheme: true, camera: 'free', quality: 'standard',
+      layers: useAppStore.getInitialState().layers, passDays: 3, revsBack: 1, revsForward: 2,
+    });
+    expect(saved.state.passRadius).toEqual({});
+    useAppStore.getState().setPassDays(7);
+    await useAppStore.persist.rehydrate();
+    expect(useAppStore.getState().passDays).toBe(7);
   });
 
   it('сбрасывает отображение и сохраняет свой спутник, его орбиту и поиск пролётов', () => {

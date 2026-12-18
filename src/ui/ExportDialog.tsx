@@ -76,11 +76,14 @@ interface Prefs {
   videoSpeed: (typeof VIDEO_SPEEDS)[number];
 }
 const PREFS_KEY = 'kepler:export';
+const PREFS_VERSION = 1;
 const DEFAULT_PREFS: Prefs = { tab: 'track', format: 'excel', range: 'shown', groups: ['motion'], msk: true, image: 'map', videoSec: '10', videoSpeed: '300' };
 
 function readPrefs(): Prefs {
   try {
-    const p: Prefs = { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') };
+    const saved = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}');
+    if (saved?.version !== PREFS_VERSION) return DEFAULT_PREFS;
+    const p: Prefs = { ...DEFAULT_PREFS, ...saved };
     // Сохранённое значение, которого больше нет среди вариантов, — по умолчанию
     if (!TAB_IDS.includes(p.tab)) p.tab = DEFAULT_PREFS.tab;
     if (!VIDEO_SECONDS.includes(p.videoSec)) p.videoSec = DEFAULT_PREFS.videoSec;
@@ -98,7 +101,7 @@ function readPrefs(): Prefs {
 }
 function savePrefs(p: Prefs) {
   try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ ...p, version: PREFS_VERSION }));
   } catch {
     /* частный режим — просто не запоминаем */
   }

@@ -233,6 +233,7 @@ function timeOnPlay(state: AppState, playing: boolean): number {
   return playing && !state.playing && archive && state.simTime >= archive.endMs ? archive.startMs : state.simTime;
 }
 
+const defaultPassSearch = { passRadius: {}, passDays: 3 };
 const defaultDisplay = {
   startupView: '3d',
   displayZone: 'MSK',
@@ -323,8 +324,7 @@ export const useAppStore = create<AppState>()(
   exportOpen: false,
   presenting: false,
   passTargets: {},
-  passRadius: {},
-  passDays: 3,
+  ...defaultPassSearch,
   setPassTarget: (t) => set((s) => ({ passTargets: { ...s.passTargets, [s.body]: t } })),
   clearPassTarget: () =>
     set((s) => {
@@ -530,12 +530,17 @@ export const useAppStore = create<AppState>()(
     {
       // Настройки интерфейса запоминаются в браузере; данные спутника — нет (они в кэше CelesTrak)
       name: 'kepler:prefs',
-      version: 3,
-      // v2: вид и последний спутник больше не запоминаются
-      // v3: новые слои по умолчанию (вспомогательная геометрия выключена) — сохранённые слои сбрасываются
+      version: 4,
+      // v4: один раз сбрасываем настройки всех прежних версий, сохраняя личные списки.
       migrate: (persisted, version) => {
         const p = persisted as Preferences | null;
-        return (version < 3 ? { ...p, layers: undefined } : p) as Preferences;
+        if (version >= 4 && p) return p;
+        return {
+          ...defaultDisplay,
+          ...defaultPassSearch,
+          customSats: p?.customSats ?? [],
+          favorites: p?.favorites ?? [],
+        };
       },
       storage: preferenceStorage,
       partialize: preferences,

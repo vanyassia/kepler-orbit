@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('https://celestrak.org/**', (route) => route.abort());
 });
 
-test('Прежний посетитель видит обучение один раз и сохраняет свои данные', async ({ page }) => {
+test('Сброс настроек возвращает глобус и обучение, сохраняя избранное и свои спутники', async ({ page }) => {
   const saved = {
     startupView: '2d', displayZone: 'UTC', winterTheme: false,
     favorites: [{ body: 'earth', id: 25544, title: 'МКС' }],
@@ -19,15 +19,25 @@ test('Прежний посетитель видит обучение один �
   await page.addInitScript((state) => {
     if (!localStorage.getItem('kepler:prefs')) {
       localStorage.setItem('kepler:prefs', JSON.stringify({ version: 3, state }));
+      localStorage.setItem('kepler:tour', '1');
+      localStorage.setItem('kepler:export', JSON.stringify({ tab: 'video', format: 'json' }));
     }
   }, saved);
   await page.goto('/');
   await expect(tour(page)).toContainText('Шаг 1 из 3');
+  await expect(page.locator('[data-view]')).toHaveAttribute('data-view', '3d');
   await tour(page).getByText('Пропустить').click();
+  const openExport = page.getByRole('button', { name: 'Выгрузка данных' });
+  await openExport.click();
+  await expect(page.getByRole('tab', { name: 'Трасса' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'Картинка' }).click();
   await page.reload();
-  await expect(page.getByRole('application', { name: /Карта с трассой/ })).toBeVisible();
+  await openExport.click();
+  await expect(page.getByRole('tab', { name: 'Картинка' })).toHaveAttribute('aria-selected', 'true');
   await expect(tour(page)).toBeHidden();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('kepler:prefs')!).state)).toMatchObject(saved);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('kepler:prefs')!).state)).toMatchObject({
+    ...saved, startupView: '3d', displayZone: 'MSK', winterTheme: true,
+  });
 });
 
 test('Обучение при первом входе, шаг назад и завершение с клавиатуры', async ({ page }) => {
