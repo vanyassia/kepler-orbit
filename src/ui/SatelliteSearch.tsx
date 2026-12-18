@@ -139,7 +139,7 @@ export function SatelliteSearch({ className }: { className?: string }) {
         setOpen(false);
       }}
     >
-      <label className={styles.field} data-snow="">
+      <label className={styles.field} data-snow="" data-tour="search">
         {busy ? <LoaderCircle className={styles.spin} size={16} /> : <Search size={16} />}
         <span className="visually-hidden">Поиск спутника</span>
         <input

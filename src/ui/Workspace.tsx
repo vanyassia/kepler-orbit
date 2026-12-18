@@ -85,6 +85,7 @@ export function Workspace() {
     <div className={styles.workspace} data-view={shownView} data-unfold={unfold ? (unfold.fromMap ? 'fold' : 'unfold') : undefined}>
       <div
         className={styles.switcher}
+        data-tour="view"
         data-snow=""
         data-chrome=""
         role="tablist"

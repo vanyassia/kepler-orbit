@@ -7,6 +7,7 @@ import { initialView } from './state/displayPreferences';
 import type { ViewMode } from './state/store';
 import { useAppStore } from './state/store';
 import { PresentationLayer } from './ui/Presentation';
+import { QuickTour } from './ui/QuickTour';
 import { Sidebar } from './ui/Sidebar';
 import { Timeline } from './ui/Timeline';
 import { TopBar } from './ui/TopBar';
@@ -33,6 +34,7 @@ export function App() {
   const sidebarOpen = useAppStore((s) => s.sidebarOpen);
   const setSidebarOpen = useAppStore((s) => s.setSidebarOpen);
   const presenting = useAppStore((s) => s.presenting);
+  const tourOpen = useAppStore((s) => s.tourOpen);
   const winterTheme = useAppStore((s) => s.winterTheme);
 
   // При запуске ссылка имеет приоритет над настройкой начального вида.
@@ -109,6 +111,7 @@ export function App() {
       </PassSearchProvider>
       <Timeline />
       <PresentationLayer />
+      {tourOpen && <QuickTour />}
     </div>
   );
 }

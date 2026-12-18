@@ -19,8 +19,9 @@ beforeEach(() => {
 });
 
 describe('Вид при открытии', () => {
-  it('при первом входе открывает глобус', () => {
-    expect(useAppStore.getState()).toMatchObject({ startupView: '3d', view: '3d' });
+  it('при первом входе открывает глобус с обучением', async () => {
+    await useAppStore.persist.rehydrate();
+    expect(useAppStore.getState()).toMatchObject({ startupView: '3d', view: '3d', tourOpen: true });
   });
 
   it('предпочитает вид из ссылки, иначе берёт настройку пользователя', () => {
@@ -64,7 +65,7 @@ describe('Настройки отображения', () => {
     storage.set(KEY, JSON.stringify({ version: 3, state: { ...display, layers: { cities: false }, revsForward: 5 } }));
 
     await useAppStore.persist.rehydrate();
-    expect(useAppStore.getState()).toMatchObject({ startupView: '3d', displayZone: 'MSK', winterTheme: true, layers: { cities: false }, revsForward: 5 });
+    expect(useAppStore.getState()).toMatchObject({ startupView: '3d', displayZone: 'MSK', winterTheme: true, layers: { cities: false }, revsForward: 5, tourOpen: false });
   });
 
   it('сбрасывает отображение и сохраняет свой спутник, его орбиту и поиск пролётов', () => {

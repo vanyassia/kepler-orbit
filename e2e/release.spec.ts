@@ -22,6 +22,12 @@ async function choose(page: Page, name: string) {
 const errors = new WeakMap<Page, string[]>();
 
 test.beforeEach(async ({ page }) => {
+  // Эти сценарии начинаются после первого посещения. Сам вход проверяем в tour.spec.ts.
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('kepler:prefs')) {
+      localStorage.setItem('kepler:prefs', JSON.stringify({ version: 3, state: {} }));
+    }
+  });
   const unexpected: string[] = [];
   errors.set(page, unexpected);
   page.on('pageerror', (error) => unexpected.push(error.message));
@@ -560,7 +566,7 @@ test.describe('Нижняя панель', () => {
   });
 });
 
-test('Глобус при первом входе, развёртка в карту и обратная свёртка', async ({ page }) => {
+test('Глобус по умолчанию, развёртка в карту и обратная свёртка', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
   const globe = page.getByRole('tab', { name: 'Глобус', exact: true });

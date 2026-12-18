@@ -97,6 +97,8 @@ interface AppState {
   lastBody: BodyId;
   /** На узком экране панель открывается поверх карты. */
   sidebarOpen: boolean;
+  tourOpen: boolean;
+  setTourOpen: (open: boolean) => void;
   /** Окно «Выгрузка данных». */
   exportOpen: boolean;
   /** Режим показа: шапка и панели скрыты, на весь экран только карта или глобус. Не запоминается. */
@@ -316,6 +318,8 @@ export const useAppStore = create<AppState>()(
     return { favorites: rest.length === favorites.length ? [...rest, item] : rest };
   }),
   sidebarOpen: !drawerSidebar(),
+  tourOpen: true,
+  setTourOpen: (tourOpen) => set({ tourOpen }),
   exportOpen: false,
   presenting: false,
   passTargets: {},
@@ -558,6 +562,9 @@ export const useAppStore = create<AppState>()(
           typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : fallback;
         return {
           ...current,
+          // При первом запуске приложение само сохраняет настройки. Их наличие
+          // отличает повторный вход, даже если обучение прервали перезагрузкой.
+          tourOpen: persisted == null,
           startupView: isViewMode(p.startupView) ? p.startupView : current.startupView,
           displayZone: DISPLAY_ZONES.find((zone) => zone === p.displayZone) ?? current.displayZone,
           winterTheme: typeof p.winterTheme === 'boolean' ? p.winterTheme : current.winterTheme,

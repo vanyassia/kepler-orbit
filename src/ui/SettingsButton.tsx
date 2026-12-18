@@ -1,4 +1,4 @@
-import { Settings, X } from 'lucide-react';
+import { BookOpen, Settings, X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { DISPLAY_ZONES, VIEW_MODES, type DisplayZone, type ViewMode } from '../state/displayPreferences';
 import { useAppStore } from '../state/store';
@@ -108,6 +108,17 @@ export function SettingsButton({ className }: { className: string }) {
               На карте и глобусе — зимняя Земля по снимкам NASA за январь 2004 года.
             </p>
           </div>
+
+          <button
+            type="button"
+            className={styles.tour}
+            onClick={() => {
+              dialog.current?.close();
+              useAppStore.getState().setTourOpen(true);
+            }}
+          >
+            <BookOpen size={16} aria-hidden="true" /> Пройти обучение
+          </button>
 
           <div className={styles.footer}>
             <button

@@ -98,7 +98,7 @@ export function Timeline() {
   const resetLabel = historical || flight ? 'В начало' : 'Сейчас';
 
   return (
-    <footer className={styles.bar} data-chrome="" data-aurora="time">
+    <footer className={styles.bar} data-chrome="" data-aurora="time" data-tour="time">
       {mobile && (
         <SheetHandle expanded={false} className={styles.summary}>
           <strong translate="no">{orbit ? satelliteTitle(orbit.elements).title : 'Спутник'}</strong>
