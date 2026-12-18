@@ -112,6 +112,7 @@ async function createOrbit(page: Page, name: string) {
 
 test('F03. Адрес своей орбиты различает профили, старый номер не подменяет орбиту', async ({ page, browser }) => {
   await start(page);
+  await expect(page.getByRole('application', { name: /Карта с трассой/ })).toBeVisible();
   await createOrbit(page, 'Альфа');
   const address = page.url();
   await page.reload();
@@ -465,6 +466,7 @@ test('Шкала меняет масштаб без сдвига времени 
 
 test('Быстрый выбор, раскрытые параметры и масштаб по периоду спутника', async ({ page }) => {
   await start(page);
+  await expect(page.getByRole('application', { name: /Карта с трассой/ })).toBeVisible();
   const sidebar = page.getByRole('complementary');
   await expect(heading(page, 'МКС')).toBeVisible();
   await expect(sidebar.locator('time')).toContainText('UTC');
