@@ -354,13 +354,16 @@ describe('Карта и глобус показывают одну и ту же 
     }
   });
 
-  it('Сатурн: совпадение до 10⁻⁹° и через месяц после эпохи', () => {
+  it('Сатурн: совпадение в пределах округления угла вращения и через месяц после эпохи', () => {
+    // Абсолютный угол с J2000 уже около 8 млн градусов. При вычислении углов
+    // на две даты и переводе в радианы теряется несколько единиц последнего разряда.
+    // 10⁻⁸° на экваторе Сатурна — около сантиметра. На эпохе поворот один и тот же.
     for (const it of horizons.filter((x) => x.body === 'saturn')) {
       const el = fromHorizons(it);
       for (const days of [0, 1, 30]) {
         const d = globePoint(el, el.epochMs + days * 86_400_000);
         expect(Math.abs(d.dLat), el.name).toBeLessThan(1e-9);
-        expect(Math.abs(d.dLon) * Math.cos(propagate(prepareOrbit(el), el.epochMs + days * 86_400_000).lat), el.name).toBeLessThan(1e-9);
+        expect(Math.abs(d.dLon) * Math.cos(propagate(prepareOrbit(el), el.epochMs + days * 86_400_000).lat), el.name).toBeLessThan(days === 0 ? 1e-9 : 1e-8);
       }
     }
   });

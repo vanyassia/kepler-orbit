@@ -1,9 +1,10 @@
-# Обновление снимков CelesTrak и JPL Horizons, проверка и выкладка сайта.
+# Обновление снимков CelesTrak и JPL Horizons, проверка и публикация данных.
 name: Обновление данных
 
 on:
   schedule:
     - cron: '17 3 * * *' # каждый день в 06:17 по Москве
+    - cron: '47 12 * * *' # запасной запуск в 15:47 по Москве
   workflow_dispatch:
 
 permissions:
@@ -15,8 +16,7 @@ concurrency:
 
 jobs:
   update:
-    # Проверка записи использует медиавозможности WebKit на macOS.
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
       changed: ${{ steps.diff.outputs.changed }}
@@ -30,16 +30,50 @@ jobs:
           node-version: 24
           cache: npm
 
-      - run: npm ci
-
-      - name: Свежие элементы орбит
+      - name: Проверить, нужны ли свежие данные
+        id: plan
         run: |
-          npm run update:fallback
-          npm run update:orbiters
-          npm run update:statuses || echo "::warning::Каталог статусов CelesTrak не обновился, оставлен прежний снимок"
+          node --input-type=module <<'JS' >> "$GITHUB_OUTPUT"
+          import { readFileSync } from 'node:fs';
+          const today = new Date().toISOString().slice(0, 10);
+          for (const [key, file] of [['gp', 'fallback-gp'], ['jpl', 'orbiters']]) {
+            const { savedAt } = JSON.parse(readFileSync(`public/data/${file}.json`));
+            console.log(`${key}=${process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' || !savedAt.startsWith(today)}`);
+          }
+          JS
 
-      - name: Проверка модели на свежих данных
-        run: npm test
+      - name: Получить снимки независимо друг от друга
+        if: steps.plan.outputs.gp == 'true' || steps.plan.outputs.jpl == 'true'
+        env:
+          GP: ${{ steps.plan.outputs.gp }}
+          JPL: ${{ steps.plan.outputs.jpl }}
+        run: |
+          # Ограничиваем общее время ожидания каждого источника, даже если сеть недоступна.
+          updated=0
+          if [[ "$GP" == true ]]; then
+            if timeout 5m npm run update:fallback; then
+              updated=1
+            else
+              git restore public/data/fallback-gp.json
+              echo "::warning::CelesTrak недоступен, сохранены прежние элементы"
+            fi
+          fi
+          if [[ "$JPL" == true ]]; then
+            if timeout 5m npm run update:orbiters; then
+              updated=1
+            else
+              git restore public/data/orbiters.json
+              echo "::warning::Horizons недоступен, сохранены прежние элементы"
+            fi
+          fi
+          if [[ "$updated" == 0 ]]; then
+            echo "::error::Не удалось обновить ни один из запрошенных снимков орбит"
+            exit 1
+          fi
+          if ! npm run update:statuses; then
+            git restore public/data/satellite-statuses.json
+            echo "::warning::Каталог статусов CelesTrak не обновился, оставлен прежний снимок"
+          fi
 
       - name: Проверить изменения снимков
         id: diff
@@ -51,19 +85,18 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Проверить сборку в браузерах
+      - name: Проверить модель и полноту новых снимков
         if: steps.diff.outputs.changed == 'true'
         run: |
-          npm run build
-          npx playwright install chromium webkit
-          npm run test:browser
-          COPYFILE_DISABLE=1 tar -czf release.tar.gz public/data dist
+          npm ci
+          npm test
 
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         if: steps.diff.outputs.changed == 'true'
         with:
-          name: checked-release
-          path: release.tar.gz
+          name: checked-data
+          path: public/data/*.json
+          if-no-files-found: error
           retention-days: 1
 
   publish:
@@ -80,21 +113,20 @@ jobs:
 
       - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
-          name: checked-release
+          name: checked-data
+          path: public/data
 
-      - name: Сохранить снимки и выложить проверенную сборку
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Приложение читает JSON отдельно. Сборку и браузеры проверяет checks.yml при изменении кода.
+      - name: Обновить только данные в main и на действующем сайте
         run: |
-          tar -xzf release.tar.gz
+          git config user.name "github-actions[bot]"
+          git config user.email "41898341+github-actions[bot]@users.noreply.github.com"
+          git fetch -q --depth=1 origin gh-pages
+          git worktree add --detach ../site FETCH_HEAD
+          cp public/data/*.json ../site/data/
           git add public/data
-          git -c user.name="github-actions[bot]" -c user.email="41898341+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "Данные: свежие элементы орбит"
-          git push -q origin HEAD:main
-          touch dist/.nojekyll
-          cd dist
-          git init -q -b gh-pages
-          git add -A
-          git -c user.name="github-actions[bot]" -c user.email="41898341+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "Публикация сайта"
-          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+          git commit -q -m "Данные: свежие элементы орбит"
+          git -C ../site add data
+          git -C ../site commit -q -m "Обновить снимки орбит на сайте"
+          # Если за время проверки изменилась любая ветка, не записывать ни одну.
+          git push --atomic origin HEAD:refs/heads/main "$(git -C ../site rev-parse HEAD):refs/heads/gh-pages"

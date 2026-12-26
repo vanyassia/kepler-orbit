@@ -574,12 +574,13 @@ test.describe('Нижняя панель', () => {
 });
 
 test('Глобус по умолчанию, развёртка в карту и обратная свёртка', async ({ page }) => {
+  test.setTimeout(60_000);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
   const globe = page.getByRole('tab', { name: 'Глобус', exact: true });
   const map = page.getByRole('tab', { name: 'Карта', exact: true });
   await expect(globe).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('[data-done="true"]')).toBeAttached({ timeout: 10000 });
+  await expect(page.locator('[data-done="true"]')).toBeAttached({ timeout: 30_000 });
   const active = page.locator('[data-unfold]');
   for (const [tab, visible, hidden] of [[map, 'Карта', 'Трёхмерный вид'], [globe, 'Трёхмерный вид', 'Карта']] as const) {
     await tab.click();

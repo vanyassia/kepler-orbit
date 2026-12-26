@@ -49,7 +49,10 @@ test('Обучение при первом входе, шаг назад и за
   await expect(dialog).toContainText('Глобус и карта');
   await dialog.getByRole('button', { name: 'Назад' }).click();
   await expect(dialog).toContainText('Выбор спутника');
+  await expect(dialog.getByRole('button', { name: 'Далее' })).toBeFocused();
   await page.keyboard.press('Enter');
+  await expect(dialog).toContainText('Глобус и карта');
+  await expect(dialog.getByRole('button', { name: 'Далее' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(dialog).toContainText('Время полёта');
   await page.keyboard.press('Enter');
